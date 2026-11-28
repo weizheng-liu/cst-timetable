@@ -1060,24 +1060,20 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .cell .name { --nl: 13px; }
 .cell.has-tg .name { --nl: 12px; font-size: 10px; line-height: 12px; display: block; max-height: calc(var(--nl) * 3); overflow: hidden; -webkit-line-clamp: unset; } /* 1 時限のマスの文字領域は 36px：12px × 3 行ちょうど */
 .cell.has-tg.has-alert .name { max-height: calc(var(--nl) * 2); }
-.cell .tg { float: right; display: grid; place-items: center; margin: 0 0 1px 4px; font-style: normal; font-family: var(--font-sans); line-height: 1; border-radius: 50%; }
-.cell .tg-S { width: 19px; height: 19px; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 12px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c-bg) 70%, transparent), 0 0 0 2.5px var(--accent); margin: 2px 3px 2px 5px; }
-.cell .tg-A { width: 16px; height: 16px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 11px; margin-top: 1px; }
-.cell .tg-B { width: 14px; height: 14px; box-shadow: inset 0 0 0 1.5px var(--ink-2); color: var(--ink-2); font-weight: 700; font-size: 9.5px; }
-.cell .tg-C { width: 12px; height: 12px; color: var(--ink-3); font-weight: 600; font-size: 9.5px; }
-:root .cell.filled.tg-S { background-image: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%); }
+.cell .tg { float: right; display: grid; place-items: center; width: 12px; height: 12px; margin: 0 0 0 3px; font-style: normal; font-family: var(--font-sans); font-weight: 700; font-size: 9.5px; line-height: 1; border-radius: 50%; }
+.cell .tg-S { color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
+.cell .tg-A { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-2); }
+.cell .tg-B { color: var(--ink-2); }
+.cell .tg-C { color: var(--ink-3); font-weight: 600; }
 .cell.has-tg.has-note::before { right: auto; left: 0; border-width: 12px 12px 0 0; border-color: var(--ink-2) transparent transparent transparent; }
-/* 必修：マスの周りを墨の太い枠で囲う（落とせない科目）。緋は S の印と重複の斜線に使うので、枠は墨 */
-.cell.filled.is-must { outline: 2.5px solid var(--ink); outline-offset: -2.5px; }
-.cell.filled.is-must.has-exam { box-shadow: inset 0 0 0 5px var(--exam); }
-.cell.filled.is-must:has(.fx-dot.att) { box-shadow: inset 6px 0 0 var(--attend); }
+/* 必修：墨の細い枠＋ごく薄い墨の地色（藍の出席の線は付けない） */
+.cell.filled.is-must { outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+:root .cell.filled.is-must { background-image: linear-gradient(color-mix(in srgb, var(--ink) 10%, transparent), color-mix(in srgb, var(--ink) 10%, transparent)); }
+.cell.filled.is-must:has(.fx-dot.att) { box-shadow: none; }
+.cell.filled.is-must.has-exam { box-shadow: inset 0 0 0 4px var(--exam); }
 @media (min-width: 760px) {
   .cell .name, .cell.has-tg .name { --nl: 16px; font-size: 12.5px; line-height: 16px; }
-  .cell .tg-S { width: 26px; height: 26px; font-size: 15px; }
-  .cell .tg-A { width: 22px; height: 22px; font-size: 13px; }
-  .cell .tg-B { width: 19px; height: 19px; font-size: 11.5px; box-shadow: inset 0 0 0 2px var(--ink-2); }
-  .cell .tg-C { width: 16px; height: 16px; font-size: 11px; }
-  .cell.filled.is-must { outline-width: 3px; outline-offset: -3px; }
+  .cell .tg { width: 16px; height: 16px; font-size: 11.5px; margin-left: 4px; }
 }
 .goal-row .tpick { display: grid; }
 .goal-row .tp { width: 100%; height: 38px; }
