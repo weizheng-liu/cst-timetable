@@ -2,6 +2,8 @@ import { t, tv } from "../lib/i18n";
 import { useMemo, useState } from "preact/hooks";
 import { KINDS, buildCatalog, type Kind } from "../lib/catalog";
 import { slotLabel } from "../lib/periods";
+import type { Letter } from "../lib/strategy";
+import { TargetPick } from "./Target";
 import type { Course, ReqCourse, Requirements } from "../lib/types";
 
 interface Props {
@@ -13,11 +15,13 @@ interface Props {
   onToggle: (c: Course) => void;
   onOpen: (c: Course) => void;
   homeCampus: string | null;
+  targetOf: (c: Course) => Letter | null;
+  onTarget: (c: Course, g: Letter | null) => void;
 }
 
 /** 今学期に取れる科目の一覧。区分ごとに色分けし、クラスごとの曜日・時限をボタンで出す */
-export function CatalogPanel({ courses, req, reqOf, selectedIds, isPassed, onToggle, onOpen, homeCampus }: Props) {
-  const cat = useMemo(() => buildCatalog(courses, reqOf, req), [courses, req]);
+export function CatalogPanel({ courses, req, reqOf, selectedIds, isPassed, onToggle, onOpen, homeCampus, targetOf, onTarget }: Props) {
+  const cat = useMemo(() => buildCatalog(courses, reqOf, req, homeCampus), [courses, req, homeCampus]);
   const [only, setOnly] = useState<Kind | "all">("all");
   const kinds = KINDS.filter((k) => cat.get(k.id)!.length);
   return (
@@ -44,19 +48,30 @@ export function CatalogPanel({ courses, req, reqOf, selectedIds, isPassed, onTog
               <span class="num">{t("{n}科目", { n: cat.get(k.id)!.length })}</span>
             </h3>
             <ul class="cat-list">
-              {cat.get(k.id)!.map((e) => {
+              {cat.get(k.id)!.map((e, i, list) => {
                 const passed = isPassed(e.sections[0]);
                 const onAny = e.sections.some((c) => selectedIds.has(c.id));
-                return (
-                  <li key={e.key} class={`cat-item ${passed ? "passed" : ""} ${onAny ? "has-on" : ""}`}>
-                    <button class="cat-name" onClick={() => onOpen(e.sections[0])}>
-                      <b>{e.name}</b>
-                      <span class="cat-meta">
-                        <em class="num">{e.credits}</em>{t("単位")}
-                        {e.tag && e.tag !== k.label && <> · {tv(e.tag)}</>}
-                        {passed && <span class="tag pass">{t("修得済")}</span>}
-                      </span>
-                    </button>
+                const tg = targetOf(e.sections[0]);
+                // 別キャンパスだけの科目は、最初の 1 件の前に見出しを入れて下にまとめる
+                const awayHead = e.away && !list[i - 1]?.away;
+                return [
+                  awayHead && (
+                    <li key={`${e.key}-away`} class="cat-away-h" aria-hidden="true">
+                      {t("ここから {c}キャンパスのみで開講（在籍は {h}）", { c: e.sections[0].campus ?? "—", h: homeCampus ?? "—" })}
+                    </li>
+                  ),
+                  <li key={e.key} class={`cat-item ${passed ? "passed" : ""} ${onAny ? "has-on" : ""} ${e.away ? "away-item" : ""}`}>
+                    <div class="cat-top">
+                      <button class="cat-name" onClick={() => onOpen(e.sections[0])}>
+                        <b>{e.name}</b>
+                        <span class="cat-meta">
+                          <em class="num">{e.credits}</em>{t("単位")}
+                          {e.tag && e.tag !== k.label && <> · {tv(e.tag)}</>}
+                          {passed && <span class="tag pass">{t("修得済")}</span>}
+                        </span>
+                      </button>
+                      <TargetPick size="sm" value={tg} onChange={(g) => onTarget(e.sections[0], g)} label={t("{name} の目標評価", { name: e.name })} />
+                    </div>
                     {(() => {
                       const campuses = [...new Set(e.sections.map((c) => c.campus).filter(Boolean))];
                       return (
@@ -90,8 +105,8 @@ export function CatalogPanel({ courses, req, reqOf, selectedIds, isPassed, onTog
                         );
                       })}
                     </span>
-                  </li>
-                );
+                  </li>,
+                ];
               })}
             </ul>
           </section>

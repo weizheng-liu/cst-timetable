@@ -805,13 +805,6 @@ button.tag.fail { cursor: pointer; }
 .bm-row a.btn { text-decoration: none; cursor: grab; box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-strong); }
 
 /* ---------------------------------------------------------- 4 年計画：学年タブ */
-.years { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; margin: 12px 0 4px; padding: 3px; border-radius: var(--radius-md); background: var(--fill); }
-.year { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 44px; padding: 5px 0; border-radius: var(--radius-sm); color: var(--ink-2); transition: background 0.18s var(--ease); }
-.year b { font-size: 14px; font-weight: 700; }
-.year small { font-size: 10px; color: var(--ink-3); letter-spacing: 0.02em; }
-.year.past b { color: var(--ink-3); }
-.year.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 0 var(--line-strong), inset 0 -2px 0 var(--hiiro); }
-.year.on small { color: var(--hiiro); }
 .plan-note { margin: 6px 0 0; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--ink-2); font-size: 11.5px; line-height: 16px; }
 
 /* ---------------------------------------------------------- 今学期の科目一覧 */
@@ -1005,29 +998,95 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .needs .gl { font: 700 15px/1 var(--font-mono); text-align: center; }
 .needs .need-min { color: var(--ink-2); font-size: 12px; }
 .goal-head { display: grid; justify-items: center; gap: 6px; padding: 14px; border-radius: var(--radius-md); background: var(--fill); text-align: center; margin-bottom: 8px; }
-.stepper { display: flex; align-items: center; gap: 18px; }
-.stepper .big { font-size: 40px; line-height: 1; min-width: 72px; }
 .goal-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .goal-row { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--line); background: var(--surface); }
-.goal-row.is-attend { box-shadow: inset 0 0 0 1px var(--line), inset 4px 0 0 var(--attend); }
+.goal-row.is-must { box-shadow: inset 0 0 0 2px var(--ink); }
 .goal-name { display: flex; justify-content: space-between; gap: 8px; text-align: left; align-items: baseline; }
 .goal-name b { font-size: 14.5px; }
 .goal-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.cond-count { font: 600 11px/16px var(--font-sans); color: var(--conflict-ink); }
-.goal-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.gbtn.fixed { box-shadow: inset 0 0 0 2px var(--accent); }
-.gbtn.on.fixed { background: var(--accent); color: var(--on-accent); }
 .goal-need { color: var(--ink-2); }
-.plans { display: grid; gap: 8px; }
-.plan-card { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.plan-card.on { box-shadow: inset 0 0 0 2px var(--ink); background: var(--fill); }
-.plan-top { display: flex; align-items: baseline; gap: 8px; }
-.plan-top b { font-size: 15px; }
-.plan-gpa { margin-left: auto; font: 700 15px/1 var(--font-mono); }
-.plan-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.pc { display: inline-flex; align-items: baseline; gap: 2px; padding: 2px 8px; border-radius: 999px; background: var(--fill); font: 600 13px/18px var(--font-sans); }
-.pc b { font-family: var(--font-mono); }
-.pc small { margin-left: 4px; color: var(--ink-3); font-weight: 500; }
-.pc-S { background: var(--ink); color: var(--bg); }
-.pc-S small { color: inherit; opacity: 0.75; }
-.plan-hard { color: var(--ink-2); }
+
+/* ================================================================== 目標評価・必修・ヘッダーの切り替え */
+/* 年・学期の切り替え（ドロップダウンを開かず 1 タップ）。つまみが滑って移る */
+.seg { position: relative; flex: none; display: inline-grid; grid-template-columns: repeat(var(--n), 1fr); padding: 2px; border-radius: 999px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+.seg-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n)); border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgba(40, 30, 20, 0.18), inset 0 0 0 1px var(--line-strong); transform: translateX(calc(var(--i) * 100%)); transition: transform 0.22s var(--ease); }
+.seg-b { position: relative; z-index: 1; min-width: 46px; height: 28px; padding: 0 12px; border-radius: 999px; font: 600 12.5px/1 var(--font-sans); color: var(--ink-2); white-space: nowrap; transition: color 0.18s var(--ease); }
+.seg-b.on { color: var(--ink); }
+.seg-b::after { content: ""; position: absolute; inset: -8px -2px; } /* 44px のタップ領域 */
+.seg.xs { padding: 1.5px; }
+.seg.xs .seg-thumb { top: 1.5px; bottom: 1.5px; left: 1.5px; width: calc((100% - 3px) / var(--n)); box-shadow: 0 1px 0 var(--line-strong), inset 0 -2px 0 var(--hiiro); border-radius: 999px; }
+.seg.xs .seg-b { min-width: 34px; height: 22px; padding: 0 8px; font-size: 11px; font-weight: 600; }
+.seg-b.past { color: var(--ink-3); }
+.seg-b.now:not(.on)::before { content: ""; position: absolute; left: 50%; bottom: 1px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--hiiro); }
+.field .seg { display: grid; width: 100%; }
+.field .seg-b { height: 40px; font-size: 14px; }
+.selects { gap: 8px; }
+.chip-btn { position: relative; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 0 11px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.chip-btn small { font-size: 10px; font-weight: 500; color: var(--ink-2); }
+.chip-btn b { font-size: 12.5px; font-weight: 700; }
+.chip-btn .chev { color: var(--ink-3); }
+.chip-btn::after { content: ""; position: absolute; inset: -6px -2px; }
+.years-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 4px; }
+.gpa-chip { position: relative; flex: none; display: inline-flex; align-items: baseline; gap: 6px; height: 28px; padding: 0 8px 0 11px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink-2); font-size: 11.5px; align-items: center; }
+.gpa-chip small { font-size: 10px; color: var(--ink-2); }
+.gpa-chip b { font: 700 15px/1 var(--font-num); color: var(--ink); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.gpa-chip .gpa-sub { font: 500 10px/1 var(--font-mono); color: var(--ink-3); }
+.gpa-chip .chev { color: var(--ink-3); }
+.gpa-chip.has { box-shadow: inset 0 0 0 1.5px var(--hiiro); }
+.gpa-chip::after { content: ""; position: absolute; inset: -8px -2px; }
+:root[data-theme="scope"] .gpa-chip b { color: var(--accent-text); text-shadow: 0 0 10px rgba(61, 255, 160, 0.35); }
+
+/* 目標評価の選択（S A B C）。選ぶとその評価の「印」と同じ見た目になる */
+.tpick { display: inline-grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.tp { position: relative; width: 38px; height: 34px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--line); font: 700 14px/1 var(--font-mono); color: var(--ink-3); transition: background 0.15s var(--ease), color 0.15s var(--ease); }
+.tp::after { content: ""; position: absolute; inset: -6px -2px; }
+.tp.on.tp-S { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent); }
+.tp.on.tp-A { background: var(--ink); color: var(--bg); box-shadow: none; }
+.tp.on.tp-B { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink-2); }
+.tp.on.tp-C { background: var(--fill); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tpick.sm { gap: 3px; }
+.tpick.sm .tp { width: 26px; height: 26px; font-size: 11.5px; }
+.tpick.sm .tp::after { inset: -9px -2px; }
+.tpick.sm .tp.on.tp-S { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--accent); }
+.tgt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--fill); }
+.tgt-label { display: grid; gap: 2px; font-size: 13.5px; font-weight: 700; }
+.tgt-label small { font-size: 11px; font-weight: 400; color: var(--ink-2); line-height: 15px; }
+.gpa-num { font-size: 44px; line-height: 1; letter-spacing: -0.03em; }
+.cat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cat-away-h { margin: 14px 0 0; padding: 6px 0 6px 12px; font-size: 11px; line-height: 15px; color: var(--ink-2); border-bottom: 1px dashed var(--line-strong); }
+.cat-item.away-item .cat-name b { color: var(--ink-2); }
+
+/* 時間割のマス：右上に目標の印。S は緋の朱印、A は墨の丸、B は輪、C は小さな文字。上ほど目に入る */
+.cell .name { --nl: 13px; }
+.cell.has-tg .name { --nl: 12px; font-size: 10px; line-height: 12px; display: block; max-height: calc(var(--nl) * 3); overflow: hidden; -webkit-line-clamp: unset; } /* 1 時限のマスの文字領域は 36px：12px × 3 行ちょうど */
+.cell.has-tg.has-alert .name { max-height: calc(var(--nl) * 2); }
+.cell .tg { float: right; display: grid; place-items: center; margin: 0 0 1px 4px; font-style: normal; font-family: var(--font-sans); line-height: 1; border-radius: 50%; }
+.cell .tg-S { width: 19px; height: 19px; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 12px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c-bg) 70%, transparent), 0 0 0 2.5px var(--accent); margin: 2px 3px 2px 5px; }
+.cell .tg-A { width: 16px; height: 16px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 11px; margin-top: 1px; }
+.cell .tg-B { width: 14px; height: 14px; box-shadow: inset 0 0 0 1.5px var(--ink-2); color: var(--ink-2); font-weight: 700; font-size: 9.5px; }
+.cell .tg-C { width: 12px; height: 12px; color: var(--ink-3); font-weight: 600; font-size: 9.5px; }
+:root .cell.filled.tg-S { background-image: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%); }
+.cell.has-tg.has-note::before { right: auto; left: 0; border-width: 12px 12px 0 0; border-color: var(--ink-2) transparent transparent transparent; }
+/* 必修：マスの周りを墨の太い枠で囲う（落とせない科目）。緋は S の印と重複の斜線に使うので、枠は墨 */
+.cell.filled.is-must { outline: 2.5px solid var(--ink); outline-offset: -2.5px; }
+.cell.filled.is-must.has-exam { box-shadow: inset 0 0 0 5px var(--exam); }
+.cell.filled.is-must:has(.fx-dot.att) { box-shadow: inset 6px 0 0 var(--attend); }
+@media (min-width: 760px) {
+  .cell .name, .cell.has-tg .name { --nl: 16px; font-size: 12.5px; line-height: 16px; }
+  .cell .tg-S { width: 26px; height: 26px; font-size: 15px; }
+  .cell .tg-A { width: 22px; height: 22px; font-size: 13px; }
+  .cell .tg-B { width: 19px; height: 19px; font-size: 11.5px; box-shadow: inset 0 0 0 2px var(--ink-2); }
+  .cell .tg-C { width: 16px; height: 16px; font-size: 11px; }
+  .cell.filled.is-must { outline-width: 3px; outline-offset: -3px; }
+}
+.goal-row .tpick { display: grid; }
+.goal-row .tp { width: 100%; height: 38px; }
+
+/* 英語シラバスの訳 */
+.tr-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--fill); font-size: 12px; line-height: 17px; color: var(--ink-2); }
+.tr-bar svg { flex: none; }
+.tr-bar .tr-mini { margin-left: auto; }
+.tr-mini { flex: none; position: relative; padding: 2px 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font: 600 11px/16px var(--font-sans); color: var(--ink); white-space: nowrap; }
+.tr-mini::after { content: ""; position: absolute; inset: -9px -4px; }
+.tr-mini[aria-pressed="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
+.block-title .tr-mini { margin-left: 8px; vertical-align: 1px; text-transform: none; letter-spacing: 0; }
