@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AlertTriangle, Award, ClipboardList, ImagePlus, Languages, LayoutList, Smartphone, CalendarPlus, ChevronDown, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
+import { AlertTriangle, Award, ClipboardList, GraduationCap, ImagePlus, Languages, LayoutList, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
 import { ConflictResolve } from "./components/ConflictResolve";
 import { GradesPanel } from "./components/Grades";
 import { SearchPanel } from "./components/SearchPanel";
@@ -8,8 +8,9 @@ import { CatalogPanel } from "./components/CatalogPanel";
 import { InstallPanel } from "./components/InstallPanel";
 import { CustomDetail } from "./components/CustomDetail";
 import { ShotImportPanel } from "./components/ShotImportPanel";
-import { GoalPanel } from "./components/GoalPanel";
-import { focusOf, planGrades, strategyOf } from "./lib/strategy";
+import { TargetsPanel } from "./components/Target";
+import { Seg } from "./components/Seg";
+import { cumulativeGpa, focusOf, predictGpa, type Letter } from "./lib/strategy";
 import { useInstall } from "./lib/pwa";
 import { customToCourse, isCustomId, newCustomId, type CustomCourse } from "./lib/custom";
 import { entriesFromHash, type Entry } from "./lib/importer";
@@ -136,12 +137,17 @@ export function App() {
   const termCredits = selected.filter((c) => inTerm(c, view)).reduce((s, c) => s + (c.credits || 0), 0);
   // 成績（端末内のみ）。合格済みの科目は「取得予定」から外し、区分別の修得単位に足す
   const gs = useMemo(() => summarize(st.grades, req), [st.grades, req]);
-  // 今学期（表示中の学年・学期）の科目と、目標 GPA からの目標評価
+  // 今学期（表示中の学年・学期）の科目と、科目ごとの目標評価から出す予測 GPA
   const termCourses = selected.filter((c) => inTerm(c, view));
-  const goalPlan = useMemo(
-    () => (st.goal.gpa == null ? null : planGrades(termCourses.map((c) => ({ id: c.id, credits: c.credits, required: isRequired(c), st: strategyOf(c) })), st.goal.gpa, st.goal.per, st.goal.style ?? "easy")),
-    [st.goal, termCourses.map((c) => c.id).join(), req],
-  );
+  const targetOf = (c: Course): Letter | null => st.targets[gradeKey(c.name)] ?? null;
+  const setTarget = (c: Course, g: Letter | null) =>
+    setSt((s) => {
+      const targets = { ...s.targets };
+      if (g) targets[gradeKey(c.name)] = g;
+      else delete targets[gradeKey(c.name)];
+      return { ...s, targets };
+    });
+  const pred = predictGpa(termCourses.map((c) => ({ credits: c.credits, goal: targetOf(c) })));
   const focusFor = (c: Course) => focusOf(c, isRequired(c));
   const retake = useMemo(() => new Set(gs.failedRequired.map((r) => gradeKey(r.name))), [gs]);
   const isRetake = (c: Course) => retake.has(gradeKey(c.name));
@@ -256,25 +262,20 @@ export function App() {
           </span>
         </div>
         <div class="selects">
-          <button class="sel" onClick={() => push({ kind: "profile" })} aria-label={t("学科：{name}（変更）", { name: deptName })}>
-            <small>{t("学科")}</small>
-            <span class="sel-v">{deptName || "—"}</span>
-            <ChevronDown size={11} class="chev" />
-          </button>
-          <button class="sel" onClick={() => push({ kind: "profile" })} aria-label={t("在籍学年：{n}年（変更）", { n: profile?.grade ?? "-" })}>
+          <button class="chip-btn" onClick={() => push({ kind: "profile" })} aria-label={t("在籍学年：{n}年（変更）", { n: profile?.grade ?? "-" })}>
             <small>{t("在籍")}</small>
-            {t("{n}年", { n: profile?.grade ?? "-" })}
-            <ChevronDown size={11} class="chev" />
+            <b>{t("{n}年", { n: profile?.grade ?? "-" })}</b>
+            <ChevronRight size={12} class="chev" />
           </button>
-          <label class="sel">
-            <small>{t("学期")}</small>
-            <span class="sel-v">{tv(view)}</span>
-            <select class="sel-native" value={view} aria-label={t("学期")} onChange={(e) => setSt((s) => ({ ...s, view: (e.target as HTMLSelectElement).value as "前期" | "後期" }))}>
-              <option value="前期">{tv("前期")}</option>
-              <option value="後期">{tv("後期")}</option>
-            </select>
-            <ChevronDown size={11} class="chev" />
-          </label>
+          <Seg
+            label={t("学期")}
+            value={view}
+            onChange={(v) => setSt((s) => ({ ...s, view: v }))}
+            items={[
+              { v: "前期" as const, label: tv("前期") },
+              { v: "後期" as const, label: tv("後期") },
+            ]}
+          />
           <span class="sel-gap" />
           <button class="icon-btn sm" aria-label={t("その他")} onClick={() => push({ kind: "menu" })}>
             <MoreHorizontal size={18} />
@@ -282,22 +283,23 @@ export function App() {
         </div>
       </header>
 
-      <div class="years" role="tablist" aria-label={t("学年ごとの時間割")}>
-        {Array.from({ length: maxGrade }, (_, i) => i + 1).map((g) => (
-          <button
-            key={g}
-            role="tab"
-            aria-selected={g === viewGrade}
-            class={`year ${g === viewGrade ? "on" : ""} ${g < nowGrade ? "past" : ""}`}
-            onClick={() => {
-              setSt((s) => switchPlan(s, g));
-              setStack([]);
-            }}
-          >
-            <b>{t("{n}年", { n: g })}</b>
-            <small class="num">{g === nowGrade ? t("在籍") : creditsOfYear(g) ? `${creditsOfYear(g)}cr` : g < nowGrade ? t("履修済") : t("計画")}</small>
-          </button>
-        ))}
+      <div class="years-row">
+        <Seg
+          size="xs"
+          label={t("学年ごとの時間割")}
+          value={viewGrade}
+          onChange={(g) => {
+            setSt((s) => switchPlan(s, g));
+            setStack([]);
+          }}
+          items={Array.from({ length: maxGrade }, (_, i) => i + 1).map((g) => ({
+            v: g,
+            label: t("{n}年", { n: g }),
+            aria: `${t("{n}年", { n: g })}${g === nowGrade ? ` ${t("在籍")}` : g < nowGrade ? ` ${t("履修済")}` : ""}${creditsOfYear(g) ? ` ${creditsOfYear(g)}${t("単位")}` : ""}`,
+            mark: g === nowGrade ? ("now" as const) : g < nowGrade ? ("past" as const) : undefined,
+          }))}
+        />
+        <GpaStrip pred={pred} onOpen={() => push({ kind: "goal" })} />
       </div>
       {viewGrade > nowGrade && (
         <p class="plan-note">
@@ -351,6 +353,7 @@ export function App() {
           isRequired={isRequired}
           focusOf={focusFor}
           alertsOf={alertsOf}
+          targetOf={targetOf}
           target={top?.kind === "slot" && !(cells.get(cellKey(top.day, top.period)) ?? []).length ? top : null}
           moved={toast?.moved ?? null}
           onCell={(d, p) => {
@@ -624,7 +627,7 @@ export function App() {
       case "theme":
         return { title: t("テーマ") };
       case "goal":
-        return { eyebrow: "GOAL · GPA", title: t("目標 GPA と攻略"), sub: t("目標から、科目ごとの目標評価と必要な点を自動で出します") };
+        return { eyebrow: "TARGET · GPA", title: t("目標評価と予測 GPA"), sub: t("科目ごとに S・A・B・C を決めると、予測 GPA が出ます") };
       case "lang":
         return { title: "言語 · 语言", sub: t("科目名・シラバスの本文は日本語のままです") };
     }
@@ -693,7 +696,7 @@ export function App() {
             />
           );
         const fc = top.focus;
-        return <CourseDetail goal={goalPlan?.grades[c.id] ?? null} onGoal={st.selected.includes(c.id) ? () => push({ kind: "goal" }) : undefined} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
+        return <CourseDetail goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
       }
       case "credits":
         return (
@@ -747,6 +750,8 @@ export function App() {
             onToggle={toggle}
             onOpen={(c) => push({ kind: "detail", id: c.id })}
             homeCampus={homeCampus}
+            targetOf={targetOf}
+            onTarget={setTarget}
           />
         );
       case "shot":
@@ -829,13 +834,15 @@ export function App() {
         );
       case "goal":
         return (
-          <GoalPanel
+          <TargetsPanel
             courses={termCourses}
             isRequired={isRequired}
-            goal={st.goal}
-            termLabel={`${t("{n}年", { n: viewGrade })} ${tv(view)}`}
+            targetOf={targetOf}
+            onTarget={setTarget}
+            gpa={pred}
+            cumulative={cumulativeGpa({ gpa: gs.gpa, credits: gs.gpaCredits }, pred)}
             past={{ gpa: gs.gpa, credits: gs.gpaCredits }}
-            onGoal={(g) => setSt((x) => ({ ...x, goal: g }))}
+            termLabel={`${t("{n}年", { n: viewGrade })} ${tv(view)}`}
             onOpen={(c) => push({ kind: "detail", id: c.id })}
           />
         );
@@ -855,6 +862,12 @@ export function App() {
       case "menu":
         return (
           <div class="list" style={{ marginTop: 0 }}>
+            <MenuItem
+              icon={<GraduationCap size={18} />}
+              title={t("学科・学年・入学年度")}
+              sub={`${deptName || "—"} · ${t("{n}年", { n: profile?.grade ?? "-" })} · ${t("{y}年度入学", { y: profile?.entryYear ?? "" })}`}
+              onClick={() => push({ kind: "profile" })}
+            />
             {!install.installed && (
               <MenuItem
                 icon={<Smartphone size={18} />}
@@ -871,7 +884,7 @@ export function App() {
             <MenuItem icon={<LayoutList size={18} />} title={t("今学期の科目一覧")} sub={t("区分別・曜日時限・キャンパス付き")} onClick={() => push({ kind: "catalog" })} />
             <MenuItem icon={<ClipboardList size={18} />} title={t("履修届確認表から取り込む")} sub={t("学校で登録した科目を貼り付けて一括で時間割に")} onClick={() => push({ kind: "import", codes: null })} />
             <MenuItem icon={<ImagePlus size={18} />} title={t("他のアプリの時間割を写真から取り込む")} sub={t("スクリーンショットを端末の中で読み取り、学年を選んで並べる")} onClick={() => push({ kind: "shot" })} />
-            <MenuItem icon={<Target size={18} />} title={t("目標 GPA と攻略")} sub={st.goal.gpa != null ? t("目標 {g} · 科目ごとの目標評価", { g: st.goal.gpa.toFixed(1) }) : t("目標を決めると、どの科目で何点要るかを出します")} onClick={() => push({ kind: "goal" })} />
+            <MenuItem icon={<Target size={18} />} title={t("目標評価と予測 GPA")} sub={pred.gpa != null ? t("予測 GPA {g} · 目標を決めた {n}/{m}科目", { g: pred.gpa.toFixed(2), n: pred.set, m: pred.total }) : t("科目ごとに S・A・B・C を決めると予測 GPA が出ます")} onClick={() => push({ kind: "goal" })} />
             <MenuItem icon={<Award size={18} />} title={t("成績と GPA")} sub={gs.gpa != null ? `GPA ${gs.gpa.toFixed(2)} · ${t("修得 {n} 単位", { n: gs.earned })}` : t("修得した科目に S〜E を付けて GPA を計算")} onClick={() => push({ kind: "grades" })} />
             <MenuItem icon={<Search size={18} />} title={t("科目を探す")} sub={t("全学年・全時限から（再履修など）")} onClick={() => push({ kind: "search", q: "" })} />
             <MenuItem icon={<Palette size={18} />} title={t("テーマ")} sub={t(THEME_LABEL[st.theme])} onClick={() => push({ kind: "theme" })} />
@@ -941,6 +954,29 @@ function useTheme(theme: Theme, photo: string | null, dim: number) {
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [theme]);
+}
+
+/** 予測 GPA。目標を決めた科目から出す。タップで目標の一覧へ */
+function GpaStrip({ pred, onOpen }: { pred: ReturnType<typeof predictGpa>; onOpen: () => void }) {
+  return (
+    <button class={`gpa-chip ${pred.gpa != null ? "has" : ""}`} onClick={onOpen} aria-label={pred.gpa != null ? t("予測 GPA {g}（目標を決めた {n}/{m}科目）。目標の一覧を開く", { g: pred.gpa.toFixed(2), n: pred.set, m: pred.total }) : t("目標評価を決める")}>
+      {pred.gpa != null ? (
+        <>
+          <small>{t("予測 GPA")}</small>
+          <b class="num">{pred.gpa.toFixed(2)}</b>
+          <span class="gpa-sub num">
+            {pred.set}/{pred.total}
+          </span>
+        </>
+      ) : (
+        <>
+          <Target size={13} />
+          <span>{t("目標を決める")}</span>
+        </>
+      )}
+      <ChevronRight size={12} class="chev" />
+    </button>
+  );
 }
 
 function MenuItem({ icon, title, sub, onClick }: { icon: any; title: string; sub: string; onClick: () => void }) {

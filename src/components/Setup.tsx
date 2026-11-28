@@ -1,6 +1,7 @@
 import { t } from "../lib/i18n";
 import { useState } from "preact/hooks";
 import type { DataIndex, Profile } from "../lib/types";
+import { Seg } from "./Seg";
 
 interface Props {
   index: DataIndex;
@@ -28,23 +29,18 @@ export function Setup({ index, initial, onDone, inline }: Props) {
           ))}
         </select>
       </label>
-      <label class="field">
+      <div class="field">
         <span>{t("学年（{y}年度）", { y: thisYear })}</span>
-        <select
+        <Seg
+          label={t("学年（{y}年度）", { y: thisYear })}
           value={grade}
-          onChange={(e) => {
-            const g = Number((e.target as HTMLSelectElement).value);
+          onChange={(g) => {
             setGrade(g);
             setEntryYear(thisYear - g + 1);
           }}
-        >
-          {[1, 2, 3, 4].map((g) => (
-            <option key={g} value={g}>
-              {t("{n}年", { n: g })}
-            </option>
-          ))}
-        </select>
-      </label>
+          items={[1, 2, 3, 4].map((g) => ({ v: g, label: t("{n}年", { n: g }) }))}
+        />
+      </div>
       <label class="field">
         <span>{t("入学年度（卒業要件の判定に使います）")}</span>
         <select value={entryYear} onChange={(e) => setEntryYear(Number((e.target as HTMLSelectElement).value))}>

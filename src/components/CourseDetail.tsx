@@ -1,13 +1,15 @@
-import { ExternalLink, Plus, Check, AlertTriangle, MonitorPlay, LayoutList } from "lucide-preact";
+import { ExternalLink, Plus, Check, AlertTriangle, MonitorPlay, LayoutList, Languages } from "lucide-preact";
 import { EVAL_CATEGORY, evalParts, roomOf } from "../lib/data";
 import { slotLabel } from "../lib/periods";
 import type { Course, ReqCourse } from "../lib/types";
 import type { Eligible } from "../lib/eligibility";
 import { currentSession, flagsOf, isRotation, NOTE_MAX, tokyoToday, type Flag, type Flags, type Marks } from "../lib/alerts";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Session } from "../lib/types";
-import { dateLabel, t, tv } from "../lib/i18n";
+import { dateLabel, getLang, t, tv } from "../lib/i18n";
+import { hasTranslation, isEnglishCourse, translator, type Translator } from "../lib/syllabus-tr";
 import { FocusBadge, StrategySection } from "./Strategy";
+import { TargetPick } from "./Target";
 import { focusOf, type Letter } from "../lib/strategy";
 
 interface Props {
@@ -25,8 +27,8 @@ interface Props {
   /** 同じ時間の他の科目を見る */
   onOthers?: () => void;
   rotation?: Record<string, boolean>;
-  goal?: Letter | null;
-  onGoal?: () => void;
+  goal?: Letter | null; // この科目の目標評価
+  onGoal?: (g: Letter | null) => void;
   onRotation?: (v: boolean) => void;
 }
 
@@ -43,6 +45,22 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
   const cur = focus ? currentSession(c, tokyoToday()) : null;
   const curFlags = cur ? flagsOf(c, cur.s, marks) : null;
   const rot = isRotation(c, rotation);
+
+  // 本文が英語の授業は、画面の言語に訳した文を出す（「原文を見る」で戻せる）。訳の辞書は必要なときだけ読み込む
+  const lang = getLang();
+  const english = lang !== "ja" && isEnglishCourse(c);
+  const [dict, setDict] = useState<Record<string, string> | null>(null);
+  const [orig, setOrig] = useState(false);
+  useEffect(() => {
+    if (english && lang === "zh") import("../lib/syllabus-zh").then((m) => setDict(m.SYLLABUS_ZH));
+  }, [english, lang]);
+  const translated = english && !!dict && hasTranslation(c, dict);
+  const tr: Translator = translated && !orig ? translator(dict!) : (x) => x;
+  const origToggle = translated ? (
+    <button class="tr-mini" onClick={() => setOrig(!orig)} aria-pressed={orig}>
+      {orig ? t("訳を見る") : t("原文を見る")}
+    </button>
+  ) : null;
 
   return (
     <>
@@ -61,7 +79,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
               {rot ? (
                 <p class="now-content muted small">{t("班ごとにテーマが入れ替わる科目なので、回ごとの内容は出していません（自分の班の予定で確認してください）。")}</p>
               ) : (
-                <p class={`now-content ${curFlags.cancel ? "cancel" : ""}`}>{cur.s.content || t("（内容の記載なし）")}</p>
+                <p class={`now-content ${curFlags.cancel ? "cancel" : ""}`}>{tr(cur.s.content) || t("（内容の記載なし）")}</p>
               )}
               {onRotation && (
                 <button class="now-rot" onClick={() => onRotation(!rot)}>
@@ -89,14 +107,14 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
                   {parts.map((p, i) => (
                     <span key={i}>
                       <span class="dot" style={{ background: EVAL_CATEGORY[p.category]?.color }} />
-                      {p.label} <b class="num">{p.percent}%</b>
+                      {tr(p.label)} <b class="num">{p.percent}%</b>
                     </span>
                   ))}
                 </span>
               </>
             )}
             {/* 内訳の読み取りは間違うことがあるので、シラバスの原文は省略せず全部出す */}
-            <p class="now-eval-text">{c.evaluation.text || t("シラバスに記載なし")}</p>
+            <p class="now-eval-text">{c.evaluation.text ? tr(c.evaluation.text) : t("シラバスに記載なし")}</p>
           </div>
           {onOthers && (
             <button class="now-others" onClick={onOthers}>
@@ -123,6 +141,13 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
         <div class="banner warn">
           <AlertTriangle size={16} />
           <div>{t("この科目は、選択中の学科・学年の履修対象外と判定しました（他キャンパス・他学科向け・再履修用など）。")}</div>
+        </div>
+      )}
+      {english && (translated || dict) && (
+        <div class="tr-bar" role="status">
+          <Languages size={15} aria-hidden="true" />
+          <span>{translated ? (orig ? t("シラバスの原文（英語）を表示しています") : t("シラバスは英語で書かれています。訳して表示しています（AI による参考訳。正確には原文で確認してください）")) : t("シラバスは英語で書かれています。この授業はまだ訳していません")}</span>
+          {origToggle}
         </div>
       )}
       <dl class="kv">
@@ -163,6 +188,16 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
         </dd>
       </dl>
 
+      {onGoal && (
+        <div class="tgt-row">
+          <span class="tgt-label">
+            {t("目標評価")}
+            <small>{goal ? t("時間割の右上に {g} の印が出ます", { g: goal }) : t("決めると時間割に印が出て、予測 GPA に入ります")}</small>
+          </span>
+          <TargetPick value={goal ?? null} onChange={onGoal} label={t("{name} の目標評価", { name: c.name })} />
+        </div>
+      )}
+
       <div class="actions">
         <button class={`btn ${on ? "ghost" : "primary"}`} onClick={() => onToggle(c)}>
           {on ? <Check size={18} /> : <Plus size={18} />}
@@ -170,7 +205,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
         </button>
       </div>
 
-      <div class="block-title">{t("成績評価")}</div>
+      <div class="block-title">{t("成績評価")} {origToggle}</div>
       {parts.length > 0 && complete ? (
         <>
           <div class="evalbar" aria-hidden="true">
@@ -182,7 +217,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
             {parts.map((p, i) => (
               <div key={i}>
                 <span class="dot" style={{ background: EVAL_CATEGORY[p.category]?.color }} />
-                <span>{p.label}</span>
+                <span>{tr(p.label)}</span>
                 <span class="faint small">{tv(EVAL_CATEGORY[p.category]?.label)}</span>
                 <span class="pct">{p.percent}%</span>
               </div>
@@ -195,23 +230,23 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
           <summary class="small muted" style={{ cursor: "pointer" }}>
             {t("シラバス原文")}
           </summary>
-          <p class="prose small muted">{c.evaluation.text}</p>
+          <p class="prose small muted">{tr(c.evaluation.text)}</p>
         </details>
       )}
 
-      <StrategySection c={c} required={!!req?.required} goal={goal} onGoal={onGoal} />
+      <StrategySection c={c} required={!!req?.required} goal={goal} />
 
       {c.objectives && (
         <>
-          <div class="block-title">{t("到達目標")}</div>
+          <div class="block-title">{t("到達目標")} {origToggle}</div>
           <p class="prose" style={{ margin: 0 }}>
-            {c.objectives}
+            {tr(c.objectives)}
           </p>
         </>
       )}
 
       <div class="block-title">
-        {t("授業計画")} {regular.length > 0 && <span class="num">{t("（{n}回）", { n: regular.length })}</span>}
+        {t("授業計画")} {regular.length > 0 && <span class="num">{t("（{n}回）", { n: regular.length })}</span>} {origToggle}
       </div>
       {(online.length > 0 || ondemand.length > 0 || cancelled.length > 0) && (
         <div class="row-tags" style={{ marginBottom: 8 }}>
@@ -230,7 +265,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
                 <span class="n">{s.no}</span>
                 <span class="d">{md(s.date)}</span>
                 <span>
-                  <span class={f.cancel ? "cancel" : ""}>{s.content || "—"}</span>
+                  <span class={f.cancel ? "cancel" : ""}>{tr(s.content) || "—"}</span>
                   {s.date && onMark && onNote && <SessionMarks f={f} onMark={(w) => onMark(s, w)} onNote={(x) => onNote(s, x)} />}
                 </span>
               </li>
@@ -249,7 +284,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
                 <span class="tag" style={{ marginRight: 6 }}>
                   {tv("オンデマンド")}
                 </span>
-                {s.content}
+                {tr(s.content)}
               </span>
             </li>
           ))}
@@ -263,7 +298,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
           <div class="block-title">{t("教科書")}</div>
           {c.textbooks.map((b, i) => (
             <p key={i} style={{ margin: "0 0 6px" }}>
-              {b.name}
+              {tr(b.name)}
               <span class="small muted">
                 {" "}
                 {[b.author, b.publisher, b.publicationYear].filter(Boolean).join(" / ")}

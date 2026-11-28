@@ -1,4 +1,3 @@
-import { Target } from "lucide-preact";
 import { k, t } from "../lib/i18n";
 import { focusOf, GRADE_SCALE, mentionsOf, strategyOf, type CondKind, type Decider, type Focus, type Letter, type Strategy } from "../lib/strategy";
 import type { Course } from "../lib/types";
@@ -40,7 +39,7 @@ function needText(st: Strategy, need: number | null, min: number): string {
 }
 
 /** 科目詳細の「攻略」：シラバスからの自動計算（参考値） */
-export function StrategySection({ c, required, goal, onGoal }: { c: Course; required: boolean; goal?: Letter | null; onGoal?: () => void }) {
+export function StrategySection({ c, required, goal }: { c: Course; required: boolean; goal?: Letter | null }) {
   const st = strategyOf(c);
   const f = focusOf(c, required, st);
   const mentions = st.complete ? [] : mentionsOf(c.evaluation.text || "");
@@ -89,11 +88,6 @@ export function StrategySection({ c, required, goal, onGoal }: { c: Course; requ
       </ul>}
       {st.complete && st.otherPct >= 60 && st.examPct > 0 && <p class="fine">{t("試験・小テスト以外の項目だけで最大 {n} 点。ただし上の条件（出席・提出など）を満たさないと評価されないことがあります。", { n: st.otherPct })}</p>}
       {!st.complete && goal && <p class="small">{t("目標 {g}：{n} 点以上（配点はシラバスの原文を確認）", { g: goal, n: { S: 90, A: 80, B: 70, C: 60 }[goal] })}</p>}
-      {onGoal && (
-        <button class="btn ghost block" style={{ marginTop: 10 }} onClick={onGoal}>
-          <Target size={16} /> {goal ? t("目標 GPA から：この科目は {g} を目標に", { g: goal }) : t("目標 GPA を決めて、科目ごとの目標を出す")}
-        </button>
-      )}
       <p class="fine" style={{ marginTop: 8 }}>
         {t("日本大学の基準")}：{GRADE_SCALE.map((g) => `${g.grade} ${g.min}〜`).join(" / ")} / D {t("59 点以下（不合格）")}。{t("学則では「修学の条件を備えない者は受験資格を失うことがある」とされ、出席の条件は科目ごとにシラバスで決まります。")}
       </p>

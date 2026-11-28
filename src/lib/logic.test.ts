@@ -17,7 +17,9 @@ import { gradeKey, groupTag, summarize } from "./grades";
 import { planRequired } from "./autoplan";
 import { categoryOf, evalParts } from "./data";
 import { customToCourse, sanitizeCustom } from "./custom";
-import { conditionsOf, focusOf, mentionsOf, planGrades, strategyOf } from "./strategy";
+import { hashText, isEnglishCourse, translator } from "./syllabus-tr";
+import { SYLLABUS_ZH } from "./syllabus-zh";
+import { conditionsOf, cumulativeGpa, focusOf, mentionsOf, predictGpa, strategyOf } from "./strategy";
 import { chosenIds, dayOf, detectGrid, gradeForYear, headerInfo, inkRatio, matchCells, parseCell, periodOf, sequence, similarity } from "./screenshot";
 
 const mk = (id: string, name: string, term: Course["term"], slots: [number, number][], extra: Partial<Course> = {}): Course => ({
@@ -686,22 +688,6 @@ describe("攻略（strategy）", () => {
     expect(focusOf(mk("S6", "不明", "前期", [[1, 4]]), false)).toBeNull();
   });
 
-  it("目標 GPA：単位が大きく取りやすい科目から上げ、手で決めた科目は動かさない", () => {
-    const easy = mk("E", "やさしい", "前期", [[1, 1]], { credits: 4, ...ev("", [{ label: "レポート", percent: 100, category: "report" }]) });
-    const hard = mk("H", "むずかしい", "前期", [[1, 2]], { credits: 2, ...ev("", [{ label: "期末試験", percent: 100, category: "exam" }]) });
-    const cs = [easy, hard].map((c) => ({ id: c.id, credits: c.credits, required: false, st: strategyOf(c) }));
-    const p = planGrades(cs, 3.0);
-    expect(p.reachable).toBe(true);
-    expect(p.gpa).toBeGreaterThanOrEqual(3);
-    expect(["A", "S"]).toContain(p.grades.E);
-    // 全部 S でも届かない目標
-    const fixed = planGrades(cs, 4.0, { H: "C" });
-    expect(fixed.grades.H).toBe("C");
-    expect(fixed.reachable).toBe(false);
-    // 目標 1.0 なら全部 C のまま
-    expect(planGrades(cs, 1.0).grades).toEqual({ E: "C", H: "C" });
-  });
-
   it("配点が読めない科目は、評価に使うと書かれているものを出てくる順に挙げる", () => {
     expect(mentionsOf("*成績評価の20%にTOEIC L&R IP のスコアが反映されます。小テストと期末試験、課題の提出状況で評価する。")).toEqual(["TOEIC のスコア", "小テスト", "試験", "レポート・課題"]);
     expect(mentionsOf("")).toEqual([]);
@@ -723,30 +709,65 @@ describe("成績評価の内訳", () => {
   });
 });
 
-describe("目標 GPA の方案", () => {
-  const ev = (parts: { label: string; percent: number; category: string }[]) => ({ evaluation: { text: "", parts, tags: [] } });
-  const cs = [
-    mk("L", "実験", "後期", [[1, 1]], { credits: 4, ...ev([{ label: "レポート", percent: 100, category: "report" }]) }),
-    mk("M", "電磁気", "後期", [[1, 2]], { credits: 3, ...ev([{ label: "期末試験", percent: 90, category: "exam" }, { label: "課題", percent: 10, category: "report" }]) }),
-    mk("N", "回路", "後期", [[1, 3]], { credits: 2, ...ev([{ label: "期末試験", percent: 60, category: "exam" }, { label: "平常点", percent: 40, category: "attendance" }]) }),
-    mk("E", "英語", "後期", [[1, 4]], { credits: 1, ...ev([{ label: "小テスト", percent: 100, category: "quiz" }]) }),
-  ].map((c) => ({ id: c.id, credits: c.credits, required: false, st: strategyOf(c) }));
-  const gpa = (g: Record<string, string>) => cs.reduce((s, c) => s + ({ S: 4, A: 3, B: 2, C: 1 } as any)[g[c.id]] * c.credits, 0) / 10;
+describe("科目ごとの目標と予測 GPA", () => {
+  it("目標を決めた科目だけを単位で重み付けして平均する", () => {
+    const r = predictGpa([
+      { credits: 4, goal: "S" },
+      { credits: 2, goal: "B" },
+      { credits: 2, goal: null },
+    ]);
+    expect(r).toEqual({ gpa: 3.33, credits: 6, set: 2, total: 3 });
+  });
+  it("目標がまだ無ければ GPA は null、単位 0 の科目は数えない", () => {
+    expect(predictGpa([{ credits: 2, goal: null }, { credits: 0, goal: "S" }])).toEqual({ gpa: null, credits: 0, set: 0, total: 1 });
+    expect(predictGpa([])).toEqual({ gpa: null, credits: 0, set: 0, total: 0 });
+  });
+  it("通算 GPA は過去の成績と今学期の予測を単位で重み付けする", () => {
+    expect(cumulativeGpa({ gpa: 3.0, credits: 30 }, { gpa: 4.0, credits: 10 })).toBe(3.25);
+    expect(cumulativeGpa({ gpa: null, credits: 0 }, { gpa: 4, credits: 10 })).toBeNull();
+    expect(cumulativeGpa({ gpa: 3, credits: 30 }, { gpa: null, credits: 0 })).toBeNull();
+  });
+});
 
-  it("どの方案も単位で重み付けした GPA が目標に届く", () => {
-    for (const style of ["steady", "focus", "easy"] as const) {
-      const p = planGrades(cs, 3.0, {}, style);
-      expect(p.reachable).toBe(true);
-      expect(gpa(p.grades)).toBeGreaterThanOrEqual(3.0);
-      expect(p.gpa).toBe(Math.round(gpa(p.grades) * 100) / 100);
+describe("英語シラバスの訳", () => {
+  const mkc = (objectives: string, sessions: string[] = []) => ({ ...mk("X1", "English Communication Ⅰ", "前期", [[1, 1]]), objectives, sessions: sessions.map((content, i) => ({ no: i + 1, kind: "regular" as const, date: null, mode: "face" as const, content })) });
+  it("本文が英語の授業だけを判定する", () => {
+    const en = "The aim of this course is to develop practical communication skills. ".repeat(20);
+    expect(isEnglishCourse(mkc(en))).toBe(true);
+    expect(isEnglishCourse(mkc("電気回路の基礎を学ぶ。".repeat(30) + "Circuit"))).toBe(false);
+    expect(isEnglishCourse(mkc(""))).toBe(false);
+  });
+  it("ハッシュは空白のゆれを吸収し、辞書にない文は原文のまま返す", () => {
+    expect(hashText("Week 1 —  Talk\n 1")).toBe(hashText(" Week 1 — Talk 1"));
+    expect(hashText("a")).not.toBe(hashText("b"));
+    const tr = translator({ [hashText("Hello world")]: "你好，世界" });
+    expect(tr("Hello  world")).toBe("你好，世界");
+    expect(tr("Unknown")).toBe("Unknown");
+  });
+  it("同梱の訳は空でなく、キーは原文ハッシュの形", () => {
+    const keys = Object.keys(SYLLABUS_ZH);
+    expect(keys.length).toBeGreaterThan(150);
+    for (const k of keys) {
+      expect(k).toMatch(/^[0-9a-f]{8,14}$/);
+      expect(SYLLABUS_ZH[k].trim().length).toBeGreaterThan(0);
     }
   });
-  it("集中は S を少数に集め、ほかは C のまま。安定は評価の差が小さい", () => {
-    const f = planGrades(cs, 3.0, {}, "focus").grades;
-    expect(Object.values(f).filter((g) => g === "C").length).toBeGreaterThanOrEqual(1);
-    const st = planGrades(cs, 3.0, {}, "steady").grades;
-    const spread = (g: Record<string, string>) => { const l = Object.values(g).map((x) => "CBAS".indexOf(x)); return Math.max(...l) - Math.min(...l); };
-    expect(spread(st)).toBeLessThanOrEqual(1);
-    expect(spread(f)).toBeGreaterThan(spread(st));
+});
+
+describe("今学期の科目一覧：在籍キャンパスを上に", () => {
+  const c = (id: string, name: string, campus: string, day: number) => mk(id, name, "前期", [[day, 1]], { campus });
+  it("在籍キャンパスの科目が先、別キャンパスだけの科目はその下。同じ科目は在籍キャンパスのクラスが先", () => {
+    const courses = [c("A1", "物理学演習", "駿河台", 1), c("B1", "電磁気学", "駿河台", 2), c("B2", "電磁気学", "船橋", 3), c("C1", "化学実験", "船橋", 5)];
+    const cat = buildCatalog(courses, () => undefined, null, "船橋");
+    const all = [...cat.values()].flat();
+    expect(all.map((e) => [e.name, e.away])).toEqual([
+      ["電磁気学", false],
+      ["化学実験", false],
+      ["物理学演習", true],
+    ]);
+    expect(all.find((e) => e.name === "電磁気学")!.sections.map((s) => s.id)).toEqual(["B2", "B1"]);
+    // 在籍キャンパスが分からなければ並びは変えない
+    const none = [...buildCatalog(courses, () => undefined, null, null).values()].flat();
+    expect(none.every((e) => !e.away)).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import type { Focus } from "../lib/strategy";
+import type { Focus, Letter } from "../lib/strategy";
 import { type PeriodTimes } from "../lib/periods";
 import { dateLabel, dayName, t, tv } from "../lib/i18n";
 import { cellKey } from "../lib/schedule";
@@ -22,13 +22,14 @@ interface Props {
   isRequired?: (c: Course) => boolean; // 必修は「必」の印を付ける
   focusOf?: (c: Course) => Focus; // 出席が効く科目・点数の決め手が 1 つの科目に印
   alertsOf?: (c: Course, day: number) => Alert[]; // 近い試験・次回オンラインなど
+  targetOf?: (c: Course) => Letter | null; // 科目ごとの目標評価。マスの右上に印を出す
 }
 
 /**
  * 「緋と方眼」の時間割。方眼紙の上にマスを明示配置し、同じ科目が連続する時限は 1 枚の色块にまとめる。
  * 四隅には製図の対位十字。重複は「斜線 + 1.5px 枠 + 角の点」を必ずセットで出す。
  */
-export function Grid({ days, periods, times, onPeriod, cells, offered, category, onCell, target, moved, isRequired, focusOf, alertsOf }: Props) {
+export function Grid({ days, periods, times, onPeriod, cells, offered, category, onCell, target, moved, isRequired, focusOf, alertsOf, targetOf }: Props) {
   const todayIdx = tokyoWeekday() - 1; // 日本時間。月=0、日曜は 6 なので列なし
   const items = [];
   if (todayIdx < days)
@@ -100,15 +101,24 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
       const hasNote = all.some((a) => a.kind === "note");
       const al = all.filter((a) => a.kind !== "note").slice(0, 2); // マスには大事な順に 2 つまで
       const ex = al.find((a) => a.kind === "exam" || a.kind === "quiz");
+      const tg = targetOf?.(c) ?? null;
+      const must = !!isRequired?.(c);
       items.push(
         <button
           key={`${d}-${p}`}
-          class={`cell filled cat-${category(c)} ${moved === c.id ? "is-moved" : ""} ${ex ? "has-exam" : ""} ${al.length ? "has-alert" : ""} ${hasNote ? "has-note" : ""}`}
+          class={`cell filled cat-${category(c)} ${moved === c.id ? "is-moved" : ""} ${ex ? "has-exam" : ""} ${al.length ? "has-alert" : ""} ${hasNote ? "has-note" : ""} ${must ? "is-must" : ""} ${tg ? `has-tg tg-${tg}` : ""}`}
           style={{ gridColumn: d + 1, gridRow: `${p + 1} / span ${span}` }}
-          aria-label={`${label}${span > 1 ? `–${p + span - 1}` : ""} ${c.name}${isRequired?.(c) ? t("（必修）") : ""}${all.map((a) => `, ${dateLabel(a.date)} ${tv(ALERT_LABEL[a.kind])}${a.text ? `：${a.text}` : ""}`).join("")}`}
+          aria-label={`${label}${span > 1 ? `–${p + span - 1}` : ""} ${c.name}${must ? t("（必修）") : ""}${tg ? t("（目標 {g}）", { g: tg }) : ""}${all.map((a) => `, ${dateLabel(a.date)} ${tv(ALERT_LABEL[a.kind])}${a.text ? `：${a.text}` : ""}`).join("")}`}
           onClick={() => onCell(d, p)}
         >
-          <b class="name">{c.name}</b>
+          <b class="name">
+            {tg && (
+              <i class={`tg tg-${tg}`} aria-hidden="true">
+                {tg}
+              </i>
+            )}
+            {c.name}
+          </b>
           {al.length > 0 && (
             <span class="alerts" aria-hidden="true">
               {al.map((a) => (
@@ -120,7 +130,7 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
             </span>
           )}
           <small class="meta">
-            {isRequired?.(c) && <b class="must">{t("必")}</b>}
+            {must && <b class="must">{t("必")}</b>}
             {(() => {
               const f = focusOf?.(c);
               return f?.kind === "attend" ? <b class="fx-dot att" title={t("出席が効く")}>{t("出")}</b> : f?.kind === "score" ? <b class="fx-dot score">{f.decider.by === "test" ? t("試") : f.decider.by === "report" ? t("レ") : t("点")}</b> : null;
