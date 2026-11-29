@@ -446,7 +446,7 @@ export function App() {
 
       {schedulePage && viewGrade > nowGrade && (
         <p class="plan-note">
-          {t("{g}年の計画は {y} 年度の開講表で組んでいます。実際の年度には曜日・時限・担当が変わることがあります。単位は卒業要件の集計に入ります。", { g: viewGrade, y: index?.year ?? "" })}
+          {t("{g}年の仮計画は {y} 年度の開講表を参考にしています。実際は大学の案内をご確認ください。単位は卒業計画に含まれます。", { g: viewGrade, y: index?.year ?? "" })}
         </p>
       )}
 
