@@ -263,22 +263,28 @@ export function App() {
     [req, viewGrade, allCourses, selected, statusOf, gs, retake],
   );
   // 試験・次回オンラインの目印（在籍学年の時間割だけ。先の学年は日付が合わない）
-  const today = tokyoToday();
+  const [today, setToday] = useState(tokyoToday);
+  useEffect(() => {
+    const update = () => setToday(tokyoToday());
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", update); };
+  }, []);
   const showAlerts = viewGrade === nowGrade;
   const alertsOf = (c: Course, d: number): Alert[] => (showAlerts ? upcoming(c, today, st.marks, c.slots.some((s) => s.day !== d) ? d : undefined) : []);
-  // 任務：シラバス・自分の目印と Canvas の予定を 1 つに。試験は再来週まで、ほかは来週まで
+  const reminderCourses = useMemo(() => (plans[nowGrade] ?? []).map((id) => byId.get(id)).filter((c): c is Course => !!c), [plans, nowGrade, byId]);
+  // 表示中の学年・テーマにかかわらず、在籍学年と Canvas の予定を追跡する。
   const quests = useMemo(() => {
-    if (!showAlerts) return [] as Quest[];
-    const local = selected.flatMap((c) => upcoming(c, today, st.marks, undefined, 21)).map(questFromAlert);
+    const local = reminderCourses.flatMap((c) => upcoming(c, today, st.marks, undefined, true)).map(questFromAlert);
     const remote: Quest[] = canvas.token
       ? canvas.items.map((i) => {
-          const course = matchCourse(i.course, selected);
+          const course = matchCourse(i.course, reminderCourses);
           return { key: `cv:${i.id}`, kind: i.kind, title: i.title, date: i.date, time: i.time, course, courseLabel: i.course, url: i.url, done: i.done, source: "canvas" as const, canvasId: i.id };
         })
       : [];
     return sortQuests([...local, ...remote].filter((q) => inWindow(q, today)));
-  }, [selected, st.marks, today, showAlerts, canvas]);
-  const questMap = useMemo(() => questByCourse(genshin ? quests : quests.filter((q) => q.source === "canvas")), [quests, genshin]);
+  }, [reminderCourses, st.marks, today, canvas]);
+  const questMap = useMemo(() => questByCourse(showAlerts ? quests.filter((q) => genshin || q.source === "canvas") : []), [quests, genshin, showAlerts]);
   // 今日 S を目標にした科目（原神テーマの祈願演出）
   const wishCourse = useMemo(() => {
     if (!genshin || !gp.wish || gp.wishSeen === today || viewGrade !== nowGrade) return null;
@@ -367,6 +373,16 @@ export function App() {
       onClick={() => push({ kind: "profile" })}
     />
   );
+  const reminders = <QuestStrip
+    quests={quests}
+    today={today}
+    syncing={syncing}
+    onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))}
+    onAll={() => {
+      if (dusk) { setDuskPage("quests"); window.scrollTo(0, 0); }
+      else setStack([{ kind: "quests" }]);
+    }}
+  />;
 
   return (
     <div class={dusk ? "app dusk-app" : "app"}>
@@ -411,6 +427,7 @@ export function App() {
         mode={duskMode}
         page={duskPage}
         edit={duskEdit}
+        reminders={reminders}
         onMode={setDuskMode}
         onMap={(trip) => push({ kind: "campus", trip: trip ?? undefined, fromDock: true })}
         onCourse={(lesson, day) => push({ kind: "detail", id: lesson.course.id, focus: { day, period: lesson.firstPeriod } })}
@@ -446,7 +463,7 @@ export function App() {
         </button>
       )}
 
-      {!dusk && <QuestStrip quests={quests} today={today} syncing={syncing} onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))} onAll={() => setStack([{ kind: "quests" }])} />}
+      {!dusk && reminders}
 
       <div class="deco-scope" aria-hidden="true">
         <div class="readout num">

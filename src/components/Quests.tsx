@@ -63,6 +63,8 @@ function QuestRow({ q, today, onOpen }: { q: Quest; today: string; onOpen: (q: Q
 export function QuestStrip({ quests, today, onOpen, onAll, syncing }: { quests: Quest[]; today: string; onOpen: (q: Quest) => void; onAll: () => void; syncing?: boolean }) {
   const open = quests.filter((q) => !q.done);
   if (!open.length && !syncing) return null;
+  const highlights = [open.find((q) => q.kind === "exam"), open.find((q) => q.kind === "commission")].filter(Boolean);
+  const featured = new Set([...new Set([...highlights, ...open])].slice(0, 3));
   return (
     <section class="quest-strip" aria-label={t("任務")}>
       <button class="quest-head" onClick={onAll}>
@@ -76,7 +78,7 @@ export function QuestStrip({ quests, today, onOpen, onAll, syncing }: { quests: 
         </span>
       </button>
       <ul class="quest-list">
-        {open.slice(0, 3).map((q) => (
+        {open.filter((q) => featured.has(q)).map((q) => (
           <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} />
         ))}
       </ul>
@@ -120,7 +122,7 @@ export function QuestPanel({ quests, today, canvas, syncing, onSync, onCanvas, o
           );
         })}
       </div>
-      <p class="small faint quest-rule">{t("試験は再来週の終わりまで、そのほかは来週の終わりまでを表示します。")}</p>
+      <p class="small faint quest-rule">{t("試験は 14 日前、課題は締切の 7 日前から表示します。")}</p>
 
       {groups.length === 0 && <p class="muted quest-empty">{t("この期間の任務はありません。")}</p>}
       {groups.map((g) => (
