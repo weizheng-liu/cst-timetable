@@ -192,6 +192,13 @@ describe("custom period times", () => {
     expect(s.theme).toBe("sepia");
     expect(sanitize({ theme: "neon" }).theme).toBe("system");
   });
+
+  it("preserves supported Dusk backgrounds and defaults older or invalid settings to sunset", () => {
+    expect(sanitize({ theme: "dusk" }).duskBackground).toBe("sunset");
+    expect(sanitize({ theme: "dusk", duskBackground: "rain" }).duskBackground).toBe("rain");
+    expect(sanitize({ theme: "light", duskBackground: "morning" }).duskBackground).toBe("morning");
+    expect(sanitize({ duskBackground: "https://example.invalid/background.png" }).duskBackground).toBe("sunset");
+  });
 });
 
 describe("time input", () => {
