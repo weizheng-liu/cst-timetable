@@ -110,7 +110,9 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
       while (p + span <= periods && single(d, p + span)?.id === c.id) span++;
       const all = alertsOf?.(c, d) ?? [];
       const hasNote = all.some((a) => a.kind === "note");
-      const al = all.filter((a) => a.kind !== "note").slice(0, 2); // マスには大事な順に 2 つまで
+      const note = all.find((a) => a.kind === "note"); // 自分のメモ（一番近いもの）
+      const main = all.filter((a) => a.kind !== "note").slice(0, 2); // マスには大事な順に 2 つまで
+      const al = note ? [...main, note] : main;
       const ex = al.find((a) => a.kind === "exam" || a.kind === "quiz");
       const tg = targetOf?.(c) ?? null;
       const must = !!isRequired?.(c);
@@ -141,8 +143,10 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
             <span class="alerts" aria-hidden="true">
               {al.map((a) => (
                 <i key={a.kind} class={`al al-${a.kind}`}>
-                  {a.kind === "exam" || a.kind === "quiz" || a.kind === "task" ? `${md(a.date)} ` : ""}
-                  {tv(ALERT_LABEL[a.kind])}
+                  {a.kind === "note" ? a.text : <>
+                    {a.kind === "exam" || a.kind === "quiz" || a.kind === "task" ? `${md(a.date)} ` : ""}
+                    {tv(ALERT_LABEL[a.kind])}
+                  </>}
                 </i>
               ))}
             </span>
