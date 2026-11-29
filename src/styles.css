@@ -820,13 +820,14 @@ button.tag.fail { cursor: pointer; }
 .cat-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 calc(-1 * var(--space-5)); padding: 8px var(--space-5); background: var(--sheet-bg); border-bottom: 2px solid var(--k-ink); color: var(--k-ink); font-size: 14px; font-weight: 700; }
 .cat-h .num { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--ink-3); }
 .cat-list { list-style: none; margin: 0; padding: 0; }
-.cat-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 0 12px 8px; border-bottom: 1px solid var(--line); }
+.cat-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 8px 0 9px 8px; border-bottom: 1px solid var(--line); }
 .cat-item::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--k-ink); opacity: 0.55; }
 .cat-item.has-on::before { opacity: 1; }
 .cat-item.passed { opacity: 0.55; }
-.cat-name { display: grid; gap: 2px; text-align: left; }
-.cat-name b { font-size: 14px; line-height: 19px; }
-.cat-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-3); }
+.cat-name { display: grid; grid-template-columns: minmax(0, auto) auto; gap: 1px 5px; min-width: 0; align-items: baseline; text-align: left; }
+.cat-name b { font-size: 14px; line-height: 17px; overflow-wrap: anywhere; }
+.cat-details { color: var(--accent-text); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.cat-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-3); }
 .cat-meta em { font-style: normal; color: var(--ink-2); font-weight: 600; }
 .tag.pass { background: var(--fill); color: var(--ink-2); padding: 1px 6px; }
 .campus.away { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
@@ -839,25 +840,31 @@ button.tag.fail { cursor: pointer; }
 .catalog-week thead th:first-child { width: 31px; }
 .catalog-week tbody th { padding: 6px 0 3px; vertical-align: top; }
 .catalog-week th small { display: block; font-size: 9px; letter-spacing: -0.03em; }
-.catalog-week td { height: 48px; padding: 2px; vertical-align: top; background: var(--fill); border-radius: var(--radius-xs); }
+.catalog-week td { height: 31px; padding: 1px; vertical-align: top; background: var(--fill); border-radius: var(--radius-xs); }
 .catalog-slot { color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--surface); }
-.catalog-slot + .catalog-slot { margin-top: 3px; }
-.catalog-slot-pick { display: flex; align-items: flex-start; flex-direction: column; gap: 1px; min-height: 44px; width: 100%; padding: 3px; text-align: left; overflow-wrap: anywhere; }
-.catalog-slot-pick b { font-size: 11px; line-height: 13px; }
-.catalog-slot-pick small { font-size: 10px; line-height: 12px; }
-.catalog-slot-pick .catalog-slot-name { margin-bottom: 1px; font-size: 10px; }
-.catalog-slot-icons { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 1px; }
-.catalog-move-handle { display: grid; place-items: center; width: 100%; min-height: 25px; border-top: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.catalog-slot + .catalog-slot { margin-top: 2px; }
+.catalog-slot-pick { display: block; min-height: 26px; width: 100%; padding: 2px 3px; text-align: left; }
+.catalog-slot-label { display: flex; align-items: flex-start; justify-content: space-between; gap: 1px; }
+.catalog-slot-label b { min-width: 0; font-size: 10px; line-height: 11px; }
+.catalog-slot-pick small { display: block; font-size: 10px; line-height: 11px; }
+.catalog-slot.is-current .catalog-slot-label b, .catalog-slot-pick small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-slot.is-other .catalog-slot-label b { overflow-wrap: anywhere; }
+.catalog-slot-icon { flex: none; }
+.catalog-move-handle { display: grid; place-items: center; width: 100%; min-height: 20px; border-top: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none; }
 .catalog-move-handle:active { cursor: grabbing; }
 .catalog-slot-pick:disabled { opacity: 0.64; cursor: default; }
-.cat-legend .is-selected, .catalog-slot.is-selected { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
-.cat-legend .is-conflict, .catalog-slot.is-conflict { background: var(--conflict-soft); border-color: var(--conflict); color: var(--conflict-ink); }
+.cat-legend .is-current, .catalog-slot.is-current { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.cat-legend .is-other, .catalog-slot.is-other { background: var(--surface); color: var(--ink-2); }
+.catalog-slot.is-current.is-selected { background: color-mix(in srgb, var(--accent-soft), var(--accent) 16%); }
+.cat-legend .is-conflict { background: var(--conflict-soft); border-color: var(--conflict); color: var(--conflict-ink); }
+.catalog-slot.is-conflict { border-color: var(--conflict); box-shadow: inset 2px 0 var(--conflict); }
+.catalog-slot.is-conflict .catalog-slot-icon { color: var(--conflict-ink); }
 .cat-legend .is-away, .catalog-slot.is-away { border-style: dashed; }
 .catalog-slot.is-target { background: var(--online-bg); border-color: var(--online); color: var(--online-ink); outline: 1px solid currentColor; }
 .catalog-slot.is-hovered, .catalog-slot.is-moving { outline: 2px solid currentColor; outline-offset: -2px; }
 .catalog-unplaced { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 5px; margin: 4px 0; }
 .catalog-unplaced .catalog-slot { margin: 0; }
-.catalog-unplaced .catalog-slot-pick { padding: 5px 7px; }
+.catalog-unplaced .catalog-slot-pick { padding-inline: 5px; }
 .catalog-move-info { display: flex; align-items: center; gap: 5px; padding: 3px 6px; color: var(--accent-text); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-size: 11px; }
 .catalog-move-info button { min-height: 36px; flex: none; margin-left: auto; padding: 0 4px; text-decoration: underline; }
 .cat-btn .bulk-plus { color: var(--ink); }
