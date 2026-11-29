@@ -26,6 +26,9 @@
   --cat-lab-bg: #293c3d; --cat-lab-ink: #b0e3d1;
   --shadow-sheet: 0 -10px 40px #06060e80;
   --dusk-glass: rgba(19, 20, 32, .83);
+  --reminder-surface: var(--dusk-glass);
+  --reminder-exam: #ffbd9f;
+  --reminder-homework: var(--accent);
 }
 
 :root[data-theme="dusk"] body { isolation: isolate; background: var(--bg); }

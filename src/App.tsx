@@ -377,6 +377,7 @@ export function App() {
     quests={quests}
     today={today}
     syncing={syncing}
+    lore={genshin}
     onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))}
     onAll={() => {
       if (dusk) { setDuskPage("quests"); window.scrollTo(0, 0); }
@@ -1072,7 +1073,7 @@ export function App() {
         const it = canvas.items.find((i) => i.id === top.id);
         if (!it) return <p class="muted">{t("この任務は見つかりませんでした（同期で消えた可能性があります）。")}</p>;
         const q = quests.find((x) => x.canvasId === it.id) ?? null;
-        return <QuestDetail item={it} quest={q} today={today} canvas={canvas} onCourse={q?.course ? () => push({ kind: "detail", id: q.course!.id }) : undefined} />;
+        return <QuestDetail item={it} quest={q} today={today} canvas={canvas} lore={genshin} onCourse={q?.course ? () => push({ kind: "detail", id: q.course!.id }) : undefined} />;
       }
       case "quests":
         return (

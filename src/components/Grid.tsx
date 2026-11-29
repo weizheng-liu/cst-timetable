@@ -128,7 +128,7 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
           {genshin && <ElementIcon el={ELEMENT_OF[category(c)]} size={13} class="cell-el" />}
           {q && (
             <span class="cell-quest">
-              <QuestMark kind={q.kind} size={13} />
+              <QuestMark kind={q.kind} size={13} lore={genshin} />
             </span>
           )}
           <b class="name">
