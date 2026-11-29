@@ -210,7 +210,8 @@ export function App() {
       else delete targets[gradeKey(c.name)];
       return { ...s, targets };
     });
-  const pred = predictGpa(termCourses.map((c) => ({ credits: c.credits, goal: targetOf(c) })));
+  const termTargets = termCourses.map((c) => ({ name: c.name, credits: c.credits, goal: targetOf(c) }));
+  const pred = predictGpa(termTargets);
   const focusFor = (c: Course) => focusOf(c, isRequired(c));
   const retake = useMemo(() => new Set(gs.failedRequired.map((r) => gradeKey(r.name))), [gs]);
   const isRetake = (c: Course) => retake.has(gradeKey(c.name));
@@ -992,7 +993,7 @@ export function App() {
             targetOf={targetOf}
             onTarget={setTarget}
             gpa={pred}
-            cumulative={cumulativeGpa({ gpa: gs.gpa, credits: gs.gpaCredits }, pred)}
+            cumulative={cumulativeGpa(st.grades, termTargets)}
             past={{ gpa: gs.gpa, credits: gs.gpaCredits }}
             termLabel={`${t("{n}年", { n: viewGrade })} ${tv(view)}`}
             onOpen={(c) => push({ kind: "detail", id: c.id })}
