@@ -1,0 +1,232 @@
+import { ChevronRight, ExternalLink, KeyRound, RefreshCw } from "lucide-preact";
+import { useState } from "preact/hooks";
+import { ALERT_LABEL } from "../lib/alerts";
+import { DEFAULT_PROXY, type CanvasConfig } from "../lib/canvas";
+import { dateLabel, k, t, tv } from "../lib/i18n";
+import { daysUntil, weekOf, type Quest, type QuestKind } from "../lib/quests";
+import type { Course } from "../lib/types";
+
+export const QUEST_LABEL: Record<QuestKind, string> = { exam: k("試験"), legend: k("重要"), world: k("オンライン"), commission: k("課題") };
+/** 原神テーマでの呼び名 */
+export const QUEST_LORE: Record<QuestKind, string> = { exam: k("魔神任務"), legend: k("伝説任務"), world: k("世界任務"), commission: k("依頼") };
+
+/** 任務の菱形（原神の任務マーカー）。色は種類ごと、中に「!」 */
+export function QuestMark({ kind, size = 16, done }: { kind: QuestKind; size?: number; done?: boolean }) {
+  return (
+    <svg class={`qmark q-${kind} ${done ? "done" : ""}`} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M10 1.2 18.8 10 10 18.8 1.2 10Z" class="qm-out" />
+      <path d="M10 4.2 15.8 10 10 15.8 4.2 10Z" class="qm-in" />
+      {done ? <path d="M7 10.2l2 2 4-4.4" class="qm-ex" fill="none" /> : <path d="M10 6.6v4.6M10 13.2v.4" class="qm-ex" />}
+    </svg>
+  );
+}
+
+const sub = (q: Quest) => (q.alertKind ? tv(ALERT_LABEL[q.alertKind]) : t(QUEST_LABEL[q.kind]));
+
+function when(q: Quest, today: string) {
+  const n = daysUntil(q.date, today);
+  const rel = n <= 0 ? t("今日") : n === 1 ? t("明日") : t("あと {n} 日", { n });
+  return { rel, urgent: n <= 2 };
+}
+
+function QuestRow({ q, today, onOpen }: { q: Quest; today: string; onOpen: (q: Quest) => void }) {
+  const w = when(q, today);
+  // シラバス由来（本文なし）は科目名を見出しに、種類だけを下に
+  const title = q.title || q.course?.name || sub(q);
+  const name = q.title ? q.course?.name ?? q.courseLabel ?? "" : "";
+  return (
+    <li class={`quest q-${q.kind} ${q.done ? "is-done" : ""} ${w.urgent && !q.done ? "is-urgent" : ""}`}>
+      <button class="quest-row" onClick={() => onOpen(q)}>
+        <QuestMark kind={q.kind} done={q.done} />
+        <span class="quest-main">
+          <b>{title}</b>
+          <small>
+            {name && <span class="quest-course">{name}</span>}
+            <span class="quest-kind">{sub(q)}</span>
+            {q.source === "canvas" && <span class="quest-src">Canvas</span>}
+          </small>
+        </span>
+        <span class="quest-when num">
+          <b>{q.done ? t("完了") : w.rel}</b>
+          <small>
+            {dateLabel(q.date)}
+            {q.time ? ` ${q.time}` : ""}
+          </small>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** 時間割の上の「任務の追跡」：急ぎの 3 件まで */
+export function QuestStrip({ quests, today, onOpen, onAll, syncing }: { quests: Quest[]; today: string; onOpen: (q: Quest) => void; onAll: () => void; syncing?: boolean }) {
+  const open = quests.filter((q) => !q.done);
+  if (!open.length && !syncing) return null;
+  return (
+    <section class="quest-strip" aria-label={t("任務")}>
+      <button class="quest-head" onClick={onAll}>
+        <QuestMark kind={open[0]?.kind ?? "commission"} size={14} />
+        <b>{t("任務")}</b>
+        <span class="quest-count num">{open.length}</span>
+        {syncing && <RefreshCw size={12} class="spin" aria-label={t("同期中")} />}
+        <span class="quest-all">
+          {t("すべて")}
+          <ChevronRight size={12} />
+        </span>
+      </button>
+      <ul class="quest-list">
+        {open.slice(0, 3).map((q) => (
+          <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const TABS: (QuestKind | "all")[] = ["all", "exam", "legend", "world", "commission"];
+
+interface PanelProps {
+  quests: Quest[];
+  today: string;
+  canvas: CanvasConfig;
+  syncing: boolean;
+  onSync: () => void;
+  onCanvas: (c: Pick<CanvasConfig, "proxy" | "token">) => void;
+  onOpen: (q: Quest) => void;
+  lore: boolean; // 原神テーマなら任務の呼び名を添える
+}
+
+/** 任務の一覧（原神の任務ログ風）。種類のタブ、今週・来週・再来週に分ける。Canvas の連携もここで */
+export function QuestPanel({ quests, today, canvas, syncing, onSync, onCanvas, onOpen, lore }: PanelProps) {
+  const [tab, setTab] = useState<QuestKind | "all">("all");
+  const [edit, setEdit] = useState(!canvas.token);
+  const shown = quests.filter((q) => tab === "all" || q.kind === tab);
+  const open = shown.filter((q) => !q.done);
+  const done = shown.filter((q) => q.done);
+  const groups = [0, 1, 2].map((w) => ({ w, qs: open.filter((q) => weekOf(q.date, today) === w) })).filter((g) => g.qs.length);
+  const WEEK = [k("今週"), k("来週"), k("再来週")];
+  return (
+    <>
+      <div class="quest-tabs" role="tablist" aria-label={t("任務の種類")}>
+        {TABS.map((x) => {
+          const n = (x === "all" ? quests : quests.filter((q) => q.kind === x)).filter((q) => !q.done).length;
+          return (
+            <button key={x} role="tab" aria-selected={tab === x} class={`quest-tab ${x !== "all" ? `q-${x}` : ""}`} onClick={() => setTab(x)}>
+              {x !== "all" && <QuestMark kind={x} size={12} />}
+              <span>{x === "all" ? t("すべて") : lore ? t(QUEST_LORE[x]) : t(QUEST_LABEL[x])}</span>
+              <small class="num">{n}</small>
+            </button>
+          );
+        })}
+      </div>
+      <p class="small faint quest-rule">{t("試験は再来週の終わりまで、そのほかは来週の終わりまでを表示します。")}</p>
+
+      {groups.length === 0 && <p class="muted quest-empty">{t("この期間の任務はありません。")}</p>}
+      {groups.map((g) => (
+        <section key={g.w} class="quest-group">
+          <div class="section-label">{t(WEEK[g.w])}</div>
+          <ul class="quest-list">
+            {g.qs.map((q) => (
+              <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {done.length > 0 && (
+        <section class="quest-group">
+          <div class="section-label">{t("任務完了")}</div>
+          <ul class="quest-list">
+            {done.map((q) => (
+              <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="canvas-box">
+        <div class="section-label">{t("Canvas 連携")}</div>
+        {canvas.token && !edit ? (
+          <>
+            <p class="small muted" style={{ margin: "0 0 8px" }}>
+              {canvas.error
+                ? t(CANVAS_ERR[canvas.error] ?? "同期できませんでした（{e}）", { e: canvas.error })
+                : canvas.syncedAt
+                  ? t("最終同期 {d} · {n}件", { d: new Date(canvas.syncedAt).toLocaleString(), n: canvas.items.length })
+                  : t("まだ同期していません")}
+            </p>
+            <div class="canvas-acts">
+              <button class="btn ghost" onClick={onSync} disabled={syncing}>
+                <RefreshCw size={15} class={syncing ? "spin" : ""} />
+                {syncing ? t("同期中") : t("今すぐ同期")}
+              </button>
+              <button class="btn ghost" onClick={() => setEdit(true)}>
+                <KeyRound size={15} />
+                {t("設定")}
+              </button>
+            </div>
+          </>
+        ) : (
+          <CanvasForm canvas={canvas} onSave={(c) => (onCanvas(c), setEdit(false))} onCancel={canvas.token ? () => setEdit(false) : undefined} />
+        )}
+      </section>
+    </>
+  );
+}
+
+const CANVAS_ERR: Record<string, string> = {
+  token: k("トークンが無効か期限切れです。Canvas で作り直して、もう一度設定してください。"),
+  proxy: k("中継サーバーに断られました（URL か、許可するサイトの設定を確認）。"),
+  network: k("通信できませんでした。電波のよい所でもう一度。"),
+};
+
+function CanvasForm({ canvas, onSave, onCancel }: { canvas: CanvasConfig; onSave: (c: Pick<CanvasConfig, "proxy" | "token">) => void; onCancel?: () => void }) {
+  const [token, setToken] = useState(canvas.token);
+  const [proxy, setProxy] = useState(canvas.proxy || DEFAULT_PROXY);
+  const ok = token.trim().length > 10 && /^https:\/\//.test(proxy.trim());
+  return (
+    <form
+      class="canvas-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok) onSave({ token: token.trim(), proxy: proxy.trim() });
+      }}
+    >
+      <p class="small muted" style={{ margin: "0 0 10px" }}>
+        {t("Canvas の「アカウント → 設定 → 新しいアクセストークン」で作ったトークンを貼り付けると、課題・小テスト・お知らせが任務に並びます。トークンはこの端末にだけ保存され、JSON 保存にも入りません。")}
+        <a href="https://nu.instructure.com/profile/settings" target="_blank" rel="noopener noreferrer" class="canvas-link">
+          {t("Canvas の設定を開く")}
+          <ExternalLink size={12} />
+        </a>
+      </p>
+      <label class="field">
+        <span class="small">{t("アクセストークン")}</span>
+        <input type="password" autoComplete="off" spellcheck={false} value={token} onInput={(e) => setToken((e.target as HTMLInputElement).value)} placeholder="xxxx~xxxxxxxx" />
+      </label>
+      <label class="field">
+        <span class="small">{t("中継サーバー")}</span>
+        <input type="url" autoComplete="off" spellcheck={false} value={proxy} onInput={(e) => setProxy((e.target as HTMLInputElement).value)} />
+      </label>
+      <div class="canvas-acts">
+        {onCancel && (
+          <button type="button" class="btn ghost" onClick={onCancel}>
+            {t("キャンセル")}
+          </button>
+        )}
+        <button type="submit" class="btn primary" disabled={!ok}>
+          {t("保存して同期")}
+        </button>
+      </div>
+      {canvas.token && (
+        <button type="button" class="btn ghost block" style={{ marginTop: 8 }} onClick={() => onSave({ token: "", proxy })}>
+          {t("連携を解除（トークンを消す）")}
+        </button>
+      )}
+    </form>
+  );
+}
+
+/** 任務をタップしたとき：時間割の科目なら詳細、Canvas だけなら Canvas を開く */
+export function openQuest(q: Quest, openCourse: (c: Course) => void) {
+  if (q.course) openCourse(q.course);
+  else if (q.url) window.open(q.url, "_blank", "noopener");
+}

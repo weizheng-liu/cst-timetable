@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AlertTriangle, Award, ClipboardList, GraduationCap, ImagePlus, Languages, LayoutList, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
+import { AlertTriangle, Award, ClipboardList, Flag, GraduationCap, ImagePlus, Languages, LayoutList, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
 import { ConflictResolve } from "./components/ConflictResolve";
 import { GradesPanel } from "./components/Grades";
 import { SearchPanel } from "./components/SearchPanel";
@@ -10,11 +10,16 @@ import { CustomDetail } from "./components/CustomDetail";
 import { ShotImportPanel } from "./components/ShotImportPanel";
 import { TargetsPanel } from "./components/Target";
 import { Seg } from "./components/Seg";
+import { openQuest, QuestPanel, QuestStrip } from "./components/Quests";
+import { CornerCharas, GenshinTools, Primogem, WishIntro } from "./components/Genshin";
+import { addAsset, charaFor, listAssets, loadPrefs, removeAsset, savePrefs, shrink, type Asset, type GenshinPrefs } from "./lib/assets";
+import { CanvasError, fetchCanvas, isStale, loadCanvas, saveCanvas, type CanvasConfig } from "./lib/canvas";
+import { inWindow, matchCourse, questByCourse, questFromAlert, sortQuests, type Quest } from "./lib/quests";
 import { cumulativeGpa, focusOf, predictGpa, type Letter } from "./lib/strategy";
 import { useInstall } from "./lib/pwa";
 import { customToCourse, isCustomId, newCustomId, type CustomCourse } from "./lib/custom";
 import { entriesFromHash, type Entry } from "./lib/importer";
-import { ALERT_LABEL, setNote, todayIso, tokyoToday, toggleMark, upcoming, type Alert } from "./lib/alerts";
+import { setNote, tokyoToday, tokyoWeekday, toggleMark, upcoming, type Alert } from "./lib/alerts";
 import { gradeKey, groupTag, mergeEarned, summarize } from "./lib/grades";
 import { planRequired } from "./lib/autoplan";
 import { PeriodEditor, ThemePicker } from "./components/Settings";
@@ -31,12 +36,12 @@ import { alternativesFor, resolveOptions, slotText, type ResolveOption } from ".
 import { buildIcs } from "./lib/ics";
 import { resolveTimes } from "./lib/periods";
 import { useBackButton } from "./lib/backnav";
-import { LANGS, dateLabel, dayName, k, locale, setLang, t, tv } from "./lib/i18n";
+import { LANGS, dayName, k, locale, setLang, t, tv } from "./lib/i18n";
 import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isUnscheduled } from "./lib/schedule";
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
-type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" };
+type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" };
 
 export function App() {
   const [st, setSt] = usePersistentState();
@@ -72,6 +77,61 @@ export function App() {
 
   const [photo, setPhoto] = useState<string | null>(loadPhoto);
   useTheme(st.theme, photo, st.photoDim);
+  // 原神テーマの背景・キャラ（端末の IndexedDB）と小さな設定
+  const genshin = st.theme === "genshin";
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [gp, setGpState] = useState<GenshinPrefs>(loadPrefs);
+  const setGp = (p: GenshinPrefs) => (savePrefs(p), setGpState(p));
+  useEffect(() => {
+    if (genshin) listAssets().then(setAssets);
+  }, [genshin]);
+  const charas = assets.filter((a) => a.kind === "chara");
+  const bgData = genshin && gp.bg ? assets.find((a) => a.id === gp.bg)?.data ?? null : null;
+  useEffect(() => {
+    const r = document.documentElement.style;
+    if (bgData) r.setProperty("--gs-bg", `url("${bgData}")`);
+    else r.removeProperty("--gs-bg");
+  }, [bgData]);
+  // Canvas（中継サーバー経由）。トークンと取得した予定はこの端末だけ
+  const [canvas, setCanvasState] = useState<CanvasConfig>(loadCanvas);
+  const setCanvas = (c: CanvasConfig) => (saveCanvas(c), setCanvasState(c));
+  const [syncing, setSyncing] = useState(false);
+  const canvasRef = useRef(canvas);
+  canvasRef.current = canvas;
+  // 設定を変える（連携解除・トークン差し替え）たびに世代を進め、古い同期の結果は捨てる
+  const canvasGen = useRef(0);
+  const syncingGen = useRef(-1);
+  const syncCanvas = async (cfg: CanvasConfig = canvasRef.current) => {
+    const my = canvasGen.current;
+    if (!cfg.token || syncingGen.current === my) return;
+    syncingGen.current = my;
+    setSyncing(true);
+    try {
+      const items = await fetchCanvas(cfg, tokyoToday());
+      if (canvasGen.current === my) setCanvas({ ...cfg, items, syncedAt: new Date().toISOString(), error: null });
+    } catch (e) {
+      if (canvasGen.current === my) setCanvas({ ...cfg, error: e instanceof CanvasError ? e.code : "other" });
+    } finally {
+      if (canvasGen.current === my) {
+        syncingGen.current = -1;
+        setSyncing(false);
+      }
+    }
+  };
+  // 起動時・画面に戻ったとき・開きっぱなしなら 5 分ごとに、30 分たっていれば同期（トークン切れは自動では再試行しない）
+  useEffect(() => {
+    const tick = () => {
+      const c = canvasRef.current;
+      if (c.token && c.error !== "token" && isStale(c) && document.visibilityState !== "hidden") syncCanvas(c);
+    };
+    tick();
+    const id = setInterval(tick, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
   const times = useMemo(() => resolveTimes(st.periodTimes), [st.periodTimes]);
 
   const profile = st.profile;
@@ -185,15 +245,25 @@ export function App() {
   const today = tokyoToday();
   const showAlerts = viewGrade === nowGrade;
   const alertsOf = (c: Course, d: number): Alert[] => (showAlerts ? upcoming(c, today, st.marks, c.slots.some((s) => s.day !== d) ? d : undefined) : []);
-  const agenda = useMemo(() => {
-    if (!showAlerts) return [];
-    const soon = todayIso(new Date(Date.now() + 7 * 864e5));
-    return selected
-      .flatMap((c) => upcoming(c, today, st.marks))
-      .filter((a) => a.kind === "exam" || a.kind === "quiz" || a.kind === "task" || a.kind === "note" || a.date <= soon)
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 8);
-  }, [selected, st.marks, today, showAlerts]);
+  // 任務：シラバス・自分の目印と Canvas の予定を 1 つに。試験は再来週まで、ほかは来週まで
+  const quests = useMemo(() => {
+    if (!showAlerts) return [] as Quest[];
+    const local = selected.flatMap((c) => upcoming(c, today, st.marks, undefined, 21)).map(questFromAlert);
+    const remote: Quest[] = canvas.token
+      ? canvas.items.map((i) => {
+          const course = matchCourse(i.course, selected);
+          return { key: `cv:${i.id}`, kind: i.kind, title: i.title, date: i.date, time: i.time, course, courseLabel: i.course, url: i.url, done: i.done, source: "canvas" as const };
+        })
+      : [];
+    return sortQuests([...local, ...remote].filter((q) => inWindow(q, today)));
+  }, [selected, st.marks, today, showAlerts, canvas]);
+  const questMap = useMemo(() => questByCourse(genshin ? quests : quests.filter((q) => q.source === "canvas")), [quests, genshin]);
+  // 今日 S を目標にした科目（原神テーマの祈願演出）
+  const wishCourse = useMemo(() => {
+    if (!genshin || !gp.wish || gp.wishSeen === today || viewGrade !== nowGrade) return null;
+    const wd = tokyoWeekday();
+    return termCourses.filter((c) => targetOf(c) === "S" && c.slots.some((x) => x.day === wd)).sort((a, b) => Math.min(...a.slots.filter((x) => x.day === wd).map((x) => x.period)) - Math.min(...b.slots.filter((x) => x.day === wd).map((x) => x.period)))[0] ?? null;
+  }, [genshin, gp, today, termCourses, st.targets]);
   const failedOpen = gs.failedRequired.filter((r) => !selected.some((c) => gradeKey(c.name) === gradeKey(r.name)));
 
   const maxPeriod = Math.max(6, ...(dept?.courses ?? []).flatMap((c) => c.slots.map((s) => s.period)));
@@ -299,7 +369,7 @@ export function App() {
             mark: g === nowGrade ? ("now" as const) : g < nowGrade ? ("past" as const) : undefined,
           }))}
         />
-        <GpaStrip pred={pred} onOpen={() => push({ kind: "goal" })} />
+        <GpaStrip pred={pred} gem={genshin} onOpen={() => push({ kind: "goal" })} />
       </div>
       {viewGrade > nowGrade && (
         <p class="plan-note">
@@ -313,23 +383,7 @@ export function App() {
         </button>
       )}
 
-      {agenda.length > 0 && (
-        <ul class="agenda" aria-label={t("近いうちの試験・オンライン授業")}>
-          {agenda.map((a) => (
-            <li key={a.course.id + a.kind + a.date}>
-              <button class="agenda-row" onClick={() => setStack([{ kind: "detail", id: a.course.id }])}>
-                <i class={`al al-${a.kind}`}>{tv(ALERT_LABEL[a.kind])}</i>
-                <span class="num">{dateLabel(a.date)}</span>
-                <b>
-                  {a.course.name}
-                  {a.text && <span class="agenda-note">{a.text}</span>}
-                </b>
-                <small>{a.kind === "note" ? t("メモ") : a.byUser ? t("自分で設定") : t("シラバスより")}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <QuestStrip quests={quests} today={today} syncing={syncing} onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]))} onAll={() => setStack([{ kind: "quests" }])} />
 
       <div class="deco-scope" aria-hidden="true">
         <div class="readout num">
@@ -354,6 +408,8 @@ export function App() {
           focusOf={focusFor}
           alertsOf={alertsOf}
           targetOf={targetOf}
+          questOf={(c) => questMap.get(c.id) ?? null}
+          genshin={genshin}
           target={top?.kind === "slot" && !(cells.get(cellKey(top.day, top.period)) ?? []).length ? top : null}
           moved={toast?.moved ?? null}
           onCell={(d, p) => {
@@ -491,6 +547,15 @@ export function App() {
           (e.target as HTMLInputElement).value = "";
         }}
       />
+
+      {genshin && gp.corner && charas.length > 0 && <CornerCharas charas={charas} />}
+      {wishCourse && (
+        <WishIntro
+          name={wishCourse.name}
+          sub={[t("{p}限", { p: Math.min(...wishCourse.slots.filter((x) => x.day === tokyoWeekday()).map((x) => x.period)) }), wishCourse.room ?? "", isRequired(wishCourse) ? t("必修") : ""].filter(Boolean).join(" · ")}
+          onDone={() => setGp({ ...gp, wishSeen: today })}
+        />
+      )}
 
       <Sheet open={!!top} onClose={close} onBack={stack.length > 1 ? pop : undefined} {...sheetProps()}>
         {renderPanel()}
@@ -630,6 +695,8 @@ export function App() {
         return { eyebrow: "TARGET · GPA", title: t("目標評価と予測 GPA"), sub: t("科目ごとに S・A・B・C を決めると、予測 GPA が出ます") };
       case "lang":
         return { title: "言語 · 语言", sub: t("科目名・シラバスの本文は日本語のままです") };
+      case "quests":
+        return { eyebrow: "QUESTS", title: t("任務"), sub: t("試験・重要なお知らせ・オンライン・課題") };
     }
   }
 
@@ -696,7 +763,17 @@ export function App() {
             />
           );
         const fc = top.focus;
-        return <CourseDetail goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
+        const ch = genshin ? charaFor(gradeKey(c.name), charas, gp) : null;
+        const chara = ch
+          ? {
+              src: ch.data,
+              onNext: () => {
+                const i = charas.findIndex((x) => x.id === ch.id);
+                setGp({ ...gp, chara: { ...gp.chara, [gradeKey(c.name)]: charas[(i + 1) % charas.length].id } });
+              },
+            }
+          : null;
+        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
       }
       case "credits":
         return (
@@ -830,6 +907,34 @@ export function App() {
             }}
             dim={st.photoDim}
             onDim={(v) => setSt((s) => ({ ...s, photoDim: v }))}
+            extra={
+              st.theme === "genshin" ? (
+                <GenshinTools
+                  assets={assets}
+                  prefs={gp}
+                  onPrefs={setGp}
+                  onAdd={async (kind, files) => {
+                    let added = 0;
+                    for (const f of files.slice(0, 30)) {
+                      try {
+                        const a = await addAsset(kind, await shrink(f, kind));
+                        added++;
+                        if (kind === "bg" && files.length === 1) setGp({ ...gp, bg: a.id });
+                      } catch {
+                        /* 読めない画像・容量オーバーは飛ばす */
+                      }
+                    }
+                    setAssets(await listAssets());
+                    say(added ? t("{n}枚を追加しました", { n: added }) : t("この画像は読み込めませんでした"));
+                  }}
+                  onRemove={async (id) => {
+                    await removeAsset(id).catch(() => {});
+                    if (gp.bg === id) setGp({ ...gp, bg: null });
+                    setAssets(await listAssets());
+                  }}
+                />
+              ) : null
+            }
           />
         );
       case "goal":
@@ -844,6 +949,27 @@ export function App() {
             past={{ gpa: gs.gpa, credits: gs.gpaCredits }}
             termLabel={`${t("{n}年", { n: viewGrade })} ${tv(view)}`}
             onOpen={(c) => push({ kind: "detail", id: c.id })}
+          />
+        );
+      case "quests":
+        return (
+          <QuestPanel
+            quests={quests}
+            today={today}
+            canvas={canvas}
+            syncing={syncing}
+            lore={genshin}
+            onSync={() => syncCanvas()}
+            onCanvas={(c) => {
+              const next = { ...canvas, ...c, items: c.token ? canvas.items : [], error: null, syncedAt: c.token ? canvas.syncedAt : null };
+              canvasGen.current++;
+              syncingGen.current = -1;
+              setSyncing(false);
+              setCanvas(next);
+              canvasRef.current = next;
+              if (c.token) syncCanvas(next);
+            }}
+            onOpen={(q) => openQuest(q, (c) => push({ kind: "detail", id: c.id }))}
           />
         );
       case "lang":
@@ -881,6 +1007,12 @@ export function App() {
                 }}
               />
             )}
+            <MenuItem
+              icon={<Flag size={18} />}
+              title={t("任務と Canvas 連携")}
+              sub={canvas.token ? (canvas.syncedAt ? t("Canvas 連携中 · 任務 {n}件", { n: quests.filter((q) => !q.done).length }) : t("Canvas 連携中")) : t("試験・お知らせ・課題を締切順に。Canvas の課題も取り込めます")}
+              onClick={() => push({ kind: "quests" })}
+            />
             <MenuItem icon={<LayoutList size={18} />} title={t("今学期の科目一覧")} sub={t("区分別・曜日時限・キャンパス付き")} onClick={() => push({ kind: "catalog" })} />
             <MenuItem icon={<ClipboardList size={18} />} title={t("履修届確認表から取り込む")} sub={t("学校で登録した科目を貼り付けて一括で時間割に")} onClick={() => push({ kind: "import", codes: null })} />
             <MenuItem icon={<ImagePlus size={18} />} title={t("他のアプリの時間割を写真から取り込む")} sub={t("スクリーンショットを端末の中で読み取り、学年を選んで並べる")} onClick={() => push({ kind: "shot" })} />
@@ -931,8 +1063,9 @@ const THEME_LABEL: Record<Theme, string> = {
   blueprint: k("設計図"),
   scope: k("オシロスコープ"),
   photo: k("写真"),
+  genshin: k("原神"),
 };
-const THEME_COLOR: Record<string, string> = { light: "#f8f6f1", dark: "#151412", sepia: "#f3ecdc", blueprint: "#0d2b4e", scope: "#050d09", photo: "#0b0d12" };
+const THEME_COLOR: Record<string, string> = { light: "#f8f6f1", dark: "#151412", sepia: "#f3ecdc", blueprint: "#0d2b4e", scope: "#050d09", photo: "#0b0d12", genshin: "#9fd0f0" };
 
 /** Resolve the theme (following the OS for "system") and put it on <html data-theme>. */
 function useTheme(theme: Theme, photo: string | null, dim: number) {
@@ -957,11 +1090,12 @@ function useTheme(theme: Theme, photo: string | null, dim: number) {
 }
 
 /** 予測 GPA。目標を決めた科目から出す。タップで目標の一覧へ */
-function GpaStrip({ pred, onOpen }: { pred: ReturnType<typeof predictGpa>; onOpen: () => void }) {
+function GpaStrip({ pred, onOpen, gem }: { pred: ReturnType<typeof predictGpa>; onOpen: () => void; gem?: boolean }) {
   return (
     <button class={`gpa-chip ${pred.gpa != null ? "has" : ""}`} onClick={onOpen} aria-label={pred.gpa != null ? t("予測 GPA {g}（目標を決めた {n}/{m}科目）。目標の一覧を開く", { g: pred.gpa.toFixed(2), n: pred.set, m: pred.total }) : t("目標評価を決める")}>
       {pred.gpa != null ? (
         <>
+          {gem && <Primogem size={15} />}
           <small>{t("予測 GPA")}</small>
           <b class="num">{pred.gpa.toFixed(2)}</b>
           <span class="gpa-sub num">

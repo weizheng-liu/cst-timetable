@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { Check, ImagePlus, RotateCcw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { PERIOD_TIMES, validRange, type PeriodTimes } from "../lib/periods";
@@ -16,6 +17,7 @@ const ART: ThemeOpt[] = [
   { id: "blueprint", label: k("設計図"), sub: k("青焼きの製図用紙・方眼・寸法線") },
   { id: "photo", label: k("写真"), sub: k("好きな写真を背景に（端末内のみ保存）") },
 ];
+const GAME: ThemeOpt[] = [{ id: "genshin", label: k("原神"), sub: k("モンドの空・星の数で目標・元素で区分・任務で締切") }];
 
 interface ThemeProps {
   value: Theme;
@@ -24,9 +26,10 @@ interface ThemeProps {
   onPhoto: (f: File | null) => void;
   dim: number;
   onDim: (v: number) => void;
+  extra?: ComponentChildren; // テーマ固有の設定（原神の背景・キャラ）
 }
 
-export function ThemePicker({ value, onChange, hasPhoto, onPhoto, dim, onDim }: ThemeProps) {
+export function ThemePicker({ value, onChange, hasPhoto, onPhoto, dim, onDim, extra }: ThemeProps) {
   const opt = (o: ThemeOpt) => (
     <button key={o.id} role="radio" aria-checked={value === o.id} class="theme-opt" onClick={() => onChange(o.id)}>
       <span class={`swatch sw-${o.id}`} aria-hidden="true">
@@ -52,6 +55,11 @@ export function ThemePicker({ value, onChange, hasPhoto, onPhoto, dim, onDim }: 
       <div class="theme-grid" role="radiogroup" aria-label={t("アートテーマ")}>
         {ART.map(opt)}
       </div>
+      <div class="section-label">{t("ゲーム風")}</div>
+      <div class="theme-grid" role="radiogroup" aria-label={t("ゲーム風のテーマ")}>
+        {GAME.map(opt)}
+      </div>
+      {extra}
       {value === "photo" && (
         <div class="photo-tools">
           <label class="btn ghost block">

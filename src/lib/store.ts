@@ -34,8 +34,8 @@ export interface SavedState {
 
 export type Targets = Record<string, "S" | "A" | "B" | "C">;
 
-export type Theme = "system" | "light" | "dark" | "sepia" | "blueprint" | "scope" | "photo";
-export const THEMES: Theme[] = ["system", "light", "dark", "sepia", "blueprint", "scope", "photo"];
+export type Theme = "system" | "light" | "dark" | "sepia" | "blueprint" | "scope" | "photo" | "genshin";
+export const THEMES: Theme[] = ["system", "light", "dark", "sepia", "blueprint", "scope", "photo", "genshin"];
 
 const KEY = "cst-timetable:v1";
 
