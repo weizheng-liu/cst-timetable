@@ -1,4 +1,4 @@
-import type { Focus, Letter } from "../lib/strategy";
+import { emphOf, type Focus, type Letter } from "../lib/strategy";
 import { type PeriodTimes } from "../lib/periods";
 import { dateLabel, dayName, t, tv } from "../lib/i18n";
 import { cellKey } from "../lib/schedule";
@@ -151,6 +151,10 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
             {must && <b class="must">{t("必")}</b>}
             {(() => {
               const f = focusOf?.(c);
+              if (f?.kind === "pick") {
+                const x = emphOf(f.emph);
+                return x.short ? <b class={`fx-dot em em-${f.emph} tier${x.tier}`} title={t(x.label)}>{t(x.short)}</b> : null;
+              }
               return f?.kind === "attend" ? <b class="fx-dot att" title={t("出席が効く")}>{t("出")}</b> : f?.kind === "score" ? <b class="fx-dot score">{f.decider.by === "test" ? t("試") : f.decider.by === "report" ? t("レ") : t("点")}</b> : null;
             })()}
             {roomOf(c) ?? tv(c.teachers[0]) ?? ""}
