@@ -611,7 +611,7 @@ export function App() {
         }}
       />
 
-      {genshin && gp.corner && charas.length > 0 && <CornerCharas charas={charas} />}
+      {genshin && gp.corner && charas.length > 0 && <CornerCharas charas={charas} pos={gp.pos} onPos={(p) => setGp({ ...gp, pos: p })} />}
       {wishCourse && (
         <WishIntro
           name={wishCourse.name}

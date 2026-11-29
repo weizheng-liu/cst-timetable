@@ -1330,14 +1330,14 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 :root[data-theme="genshin"] .ruler-plan, :root[data-theme="genshin"] .cb-line b.is-plan { background: var(--accent); }
 :root[data-theme="genshin"] .cb-line b.is-plan { background: none; color: var(--accent); }
 /* キャラ */
-:root[data-theme="genshin"] .corner-chara { display: block; position: fixed; z-index: 24; padding: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); }
+:root[data-theme="genshin"] .corner-chara { display: block; position: fixed; z-index: 24; width: 64px; padding: 0; margin: 0; border: 0; background: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); transition: left 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15), top 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+:root[data-theme="genshin"] .corner-chara.dragging { transition: none; cursor: grabbing; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.3)); }
 :root[data-theme="genshin"] .corner-chara img { display: block; width: 100%; height: auto; pointer-events: none; }
-:root[data-theme="genshin"] .corner-chara.cc-0 { top: calc(env(safe-area-inset-top) + 10px); right: max(12px, calc(50vw - 540px + 8px)); width: 60px; }
+:root[data-theme="genshin"] .corner-chara.cc-0 { width: 60px; }
 @media (max-width: 759px) {
   :root[data-theme="genshin"] .corner-chara.cc-0 img { max-height: 64px; object-fit: contain; object-position: top right; }
 }
 :root[data-theme="genshin"] .app { position: relative; }
-:root[data-theme="genshin"] .corner-chara.cc-1 { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 96px); left: 4px; width: 64px; z-index: 2; } /* ページの最後（注記の横）に座る。スクロールすると見える */
 :root[data-theme="genshin"] .brand .eyebrow { display: none; }
 :root[data-theme="genshin"] .titlerow { padding-right: 62px; }
 :root[data-theme="genshin"] .detail-chara { display: block; float: right; width: 104px; margin: -10px -6px 0 8px; padding: 0; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.2)); }
