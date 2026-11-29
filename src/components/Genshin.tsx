@@ -170,6 +170,7 @@ export function CornerCharas({ charas, pos, onPos }: { charas: Asset[]; pos: Rec
   const [, bump] = useState(0);
   const els = useRef<(HTMLButtonElement | null)[]>([]);
   const drag = useRef<{ i: number; dx: number; dy: number; x0: number; y0: number; moved: boolean } | null>(null);
+  const dragged = useRef(false); // ドラッグのあとに続く click は替えない
 
   // 画面の大きさが変わったとき・初回描画のあとに、置き場所を測り直す
   useEffect(() => {
@@ -179,7 +180,10 @@ export function CornerCharas({ charas, pos, onPos }: { charas: Asset[]; pos: Rec
     return () => window.removeEventListener("resize", f);
   }, []);
 
-  const size = (i: number) => ({ w: els.current[i]?.offsetWidth || 60, h: els.current[i]?.offsetHeight || 60 });
+  const size = (i: number) => {
+    const el = els.current[i];
+    return { w: el ? el.offsetWidth || 60 : 60, h: el ? el.offsetHeight || 60 : 60 };
+  };
   const rest = (i: number): Box => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -239,11 +243,8 @@ export function CornerCharas({ charas, pos, onPos }: { charas: Asset[]; pos: Rec
   const onUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (!d) return;
-    if (!d.moved) {
-      cycle(d.i); // タップ：別のキャラに替える
-      return;
-    }
+    if (!d || !d.moved) return; // 動かさなかった場合は click（タップ・キーボード）で替える
+    dragged.current = true;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const cur = liveRef.current?.[d.i] ?? rest(d.i);
@@ -253,7 +254,8 @@ export function CornerCharas({ charas, pos, onPos }: { charas: Asset[]; pos: Rec
       const o = rest(1 - d.i);
       const oSide = o.x + o.w / 2 < vw / 2 ? "l" : "r";
       // 同じ端で上下が重なるなら、反対の端へ回す
-      if (side === oSide && Math.abs(cur.y - o.y) < cur.h + GAP) side = side === "l" ? "r" : "l";
+      const vOverlap = cur.y < o.y + o.h + GAP && o.y < cur.y + cur.h + GAP;
+      if (side === oSide && vOverlap) side = side === "l" ? "r" : "l";
     }
     const ty = clamp(cur.y, EDGE, vh - cur.h - EDGE);
     const frac = (ty - EDGE) / Math.max(1, vh - cur.h - 2 * EDGE);
@@ -283,8 +285,15 @@ export function CornerCharas({ charas, pos, onPos }: { charas: Asset[]; pos: Rec
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onCancel}
+            onClick={() => {
+              if (dragged.current) {
+                dragged.current = false;
+                return;
+              }
+              cycle(i); // タップ・Enter：別のキャラに替える
+            }}
           >
-            <img src={c.data} alt="" draggable={false} />
+            <img src={c.data} alt="" draggable={false} onLoad={() => bump((v) => v + 1)} />
           </button>
         );
       })}
