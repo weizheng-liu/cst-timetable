@@ -175,6 +175,7 @@ input, select { font: inherit; color: inherit; }
 .titlerow { position: relative; display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line-strong); }
 .titlerow::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 28px; height: 2px; background: var(--hiiro); }
 .title { margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
+.title-tools { display: contents; }
 .term { font: 500 11px/14px var(--font-mono); letter-spacing: 0.06em; color: var(--ink-2); }
 .selects { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .sel { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 6px 8px 6px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 12.5px; line-height: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -1035,10 +1036,16 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .gpa-chip.has { box-shadow: inset 0 0 0 1.5px var(--hiiro); }
 .gpa-chip::after { content: ""; position: absolute; inset: -8px -2px; }
 :root[data-theme="scope"] .gpa-chip b { color: var(--accent-text); text-shadow: 0 0 10px rgba(61, 255, 160, 0.35); }
+.title-tools .title-menu, .years-row .plan-chip { display: none; }
+.plan-fields .seg-b { min-width: 0; padding-inline: 4px; }
 
 @media (max-width: 759px) {
-  .years-row { flex-wrap: wrap; gap: 14px 6px; }
-  .years-row .seg.xs .seg-b { height: 28px; padding-inline: 4px; }
+  .topbar { padding-bottom: 6px; }
+  .topbar .selects, .title-term, .years-row > .seg { display: none; }
+  .title-tools { display: flex; align-items: center; gap: 6px; }
+  .title-tools .title-menu { display: grid; margin-inline-end: 0; }
+  .years-row { flex-wrap: wrap; gap: 14px 6px; margin-top: 0; }
+  .years-row .plan-chip { display: inline-flex; white-space: nowrap; }
   .years-row .gpa-chip { height: 32px; margin-inline-start: auto; gap: 4px; padding-inline: 8px; }
   .years-row .gpa-chip::after { inset-block: -6px; }
 }
@@ -1224,7 +1231,7 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 /* 時間割は奶油色の半透明パネルに */
 :root[data-theme="genshin"] .gridwrap {
   margin-left: calc(var(--space-3) - var(--space-5) + 2px); margin-right: calc(var(--space-3) - var(--space-5) + 2px);
-  padding: 8px 6px 8px 2px; border-radius: 14px; background: rgba(251, 248, 240, 0.86);
+  padding: 8px 6px 8px 2px; border-radius: 14px; background: rgba(251, 248, 240, 0.78);
   box-shadow: inset 0 0 0 1.5px #e6dcc2, inset 0 0 0 4px rgba(255, 255, 255, 0.7), inset 0 0 0 5px #e9dfc6, 0 6px 18px rgba(30, 60, 90, 0.22);
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 }
@@ -1296,6 +1303,9 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 :root[data-theme="genshin"] .corner-chara { display: block; position: fixed; z-index: 24; padding: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); }
 :root[data-theme="genshin"] .corner-chara img { display: block; width: 100%; height: auto; pointer-events: none; }
 :root[data-theme="genshin"] .corner-chara.cc-0 { top: calc(env(safe-area-inset-top) + 10px); right: max(12px, calc(50vw - 540px + 8px)); width: 60px; }
+@media (max-width: 759px) {
+  :root[data-theme="genshin"] .corner-chara.cc-0 img { max-height: 64px; object-fit: contain; object-position: top right; }
+}
 :root[data-theme="genshin"] .app { position: relative; }
 :root[data-theme="genshin"] .corner-chara.cc-1 { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 96px); left: 4px; width: 64px; z-index: 2; } /* ページの最後（注記の横）に座る。スクロールすると見える */
 :root[data-theme="genshin"] .brand .eyebrow { display: none; }
