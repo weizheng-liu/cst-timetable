@@ -408,10 +408,13 @@ export function App() {
       onClick={() => push({ kind: "profile" })}
     />
   );
+  const showQuest = (q: Quest) => openQuest(q, (c) => push({ kind: "detail", id: c.id }), (id) => push({ kind: "quest", id }));
   const reminders = <QuestStrip
     quests={quests}
+    today={today}
     syncing={syncing}
     lore={genshin}
+    onOpen={showQuest}
     onAll={() => {
       if (dusk) { setDuskPage("quests"); window.scrollTo(0, 0); }
       else setStack([{ kind: "quests" }]);
@@ -1111,7 +1114,7 @@ export function App() {
               canvasRef.current = next;
               if (c.token) syncCanvas(next);
             }}
-            onOpen={(q) => openQuest(q, (c) => push({ kind: "detail", id: c.id }), (id) => push({ kind: "quest", id }))}
+            onOpen={showQuest}
           />
         );
       case "lang":

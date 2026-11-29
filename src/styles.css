@@ -1153,12 +1153,18 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .qmark-symbol.q-world { color: var(--cat-elective-ink); }
 
 .quest-strip, .quest-group .quest-list { border-radius: var(--reminder-radius, var(--radius-md)); background: var(--reminder-surface, var(--surface)); box-shadow: inset 0 0 0 1px var(--reminder-line, var(--line)); }
-.quest-strip { margin: 5px 0 4px; overflow: hidden; }
-.quest-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; min-height: 34px; padding: 4px 8px; text-align: left; font-size: 11.5px; }
-.quest-summary-kind { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.quest-strip { display: flex; align-items: center; gap: 5px; margin: 5px 0 4px; overflow: hidden; }
+.quest-head { display: flex; flex: none; align-items: center; gap: 2px; min-height: 34px; padding: 4px 5px 4px 8px; text-align: left; font-size: 11.5px; white-space: nowrap; }
 .quest-head b { font-weight: 700; letter-spacing: 0.04em; }
-.quest-count { font: 600 11px/1 var(--font-num); color: var(--ink-2); }
-.quest-all { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--ink-2); }
+.quest-preview { display: flex; min-width: 0; gap: 4px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; list-style: none; margin: 0; padding: 0 6px 0 0; }
+.quest-preview::-webkit-scrollbar { display: none; }
+.quest-preview li { flex: none; }
+.quest-preview-item { display: flex; align-items: center; gap: 5px; min-height: 32px; max-width: min(180px, 58vw); padding: 3px 6px; border: 1px solid var(--reminder-line, var(--line)); border-radius: var(--reminder-radius, var(--radius-sm)); text-align: left; }
+.quest-preview-item:focus-visible, .quest-head:focus-visible { outline-offset: -2px; }
+.quest-preview-copy { display: grid; min-width: 0; }
+.quest-preview-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 12px; }
+.quest-preview-copy small { display: flex; gap: 4px; align-items: baseline; white-space: nowrap; font-size: 9.5px; line-height: 11px; color: var(--ink-2); }
+.quest-preview-empty { padding-right: 6px; color: var(--ink-2); font-size: 11px; }
 .quest-list { list-style: none; margin: 0; padding: 0; }
 .quest + .quest { border-top: 1px solid var(--line); }
 .quest-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; text-align: left; }
@@ -1346,7 +1352,8 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 /* 任務の追跡：原神の左上の任務表示のような暗い帯 */
 :root[data-theme="genshin"] .quest-strip { background: linear-gradient(90deg, rgba(30, 40, 62, 0.82), rgba(30, 40, 62, 0.62) 70%, rgba(30, 40, 62, 0.4)); box-shadow: none; color: #fff; border-radius: 8px; }
 :root[data-theme="genshin"] .quest-strip .quest-head b { color: #f2d27f; }
-:root[data-theme="genshin"] .quest-strip .quest-count, :root[data-theme="genshin"] .quest-strip .quest-all { color: rgba(255, 255, 255, 0.75); }
+:root[data-theme="genshin"] .quest-preview-copy small, :root[data-theme="genshin"] .quest-preview-empty { color: rgba(255, 255, 255, 0.8); }
+:root[data-theme="genshin"] .quest-preview-item { border-color: rgba(255, 255, 255, 0.22); }
 :root[data-theme="genshin"] .quest-strip .qmark { filter: drop-shadow(0 0 3px var(--qm-o)); }
 /* シート */
 :root[data-theme="genshin"] .sheet { border-top: 1.5px solid #e6dcc2; box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.6), var(--shadow-sheet); }
