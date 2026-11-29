@@ -92,9 +92,24 @@ export interface GenshinPrefs {
   corner: boolean; // 時間割の隅にキャラを出す
   wish: boolean; // S の科目がある日に流れ星の演出
   wishSeen: string | null; // 最後に演出を見た日（YYYY-MM-DD）
+  pos: Record<string, CornerPos>; // 隅のキャラを置いた場所（ドラッグで動かした結果。なければ既定）
+}
+/** 隅のキャラの置き場所：左右どちらかの端と、画面の高さの割合（0 = 上、1 = 下） */
+export interface CornerPos {
+  side: "l" | "r";
+  y: number;
 }
 const PREF_KEY = "cst-timetable:genshin";
-export const defaultPrefs = (): GenshinPrefs => ({ bg: "gs-bg-1", hidden: [], chara: {}, corner: true, wish: true, wishSeen: null });
+export const defaultPrefs = (): GenshinPrefs => ({ bg: "gs-bg-1", hidden: [], chara: {}, corner: true, wish: true, wishSeen: null, pos: {} });
+
+function sanePos(v: unknown): Record<string, CornerPos> {
+  const out: Record<string, CornerPos> = {};
+  if (!v || typeof v !== "object") return out;
+  for (const [k, p] of Object.entries(v as Record<string, any>).slice(0, 4)) {
+    if (p && (p.side === "l" || p.side === "r") && typeof p.y === "number" && isFinite(p.y)) out[k] = { side: p.side, y: Math.min(1, Math.max(0, p.y)) };
+  }
+  return out;
+}
 
 export function loadPrefs(): GenshinPrefs {
   try {
@@ -110,6 +125,7 @@ export function loadPrefs(): GenshinPrefs {
       corner: x.corner !== false,
       wish: x.wish !== false,
       wishSeen: typeof x.wishSeen === "string" ? x.wishSeen : null,
+      pos: sanePos(x.pos),
     };
   } catch {
     return defaultPrefs();
