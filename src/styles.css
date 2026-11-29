@@ -1377,3 +1377,21 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .qd-html pre { white-space: pre-wrap; font-size: 12.5px; }
 :root[data-theme="genshin"] .qd-body { background: rgba(255, 251, 240, .9); border-color: #e3d3a8; }
 a.btn { text-decoration: none; }
+
+/* 船橋キャンパスの徒歩ルート */
+.campus-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-left: 8px; color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px; }
+.campus-map { color: #f1f4ed; background: #1a241f; border: 1px solid #405149; border-radius: 12px; overflow: hidden; }
+.campus-route-controls { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); align-items: end; gap: 6px; padding: 10px; }
+.campus-route-controls label, .campus-route-controls label span { display: block; min-width: 0; }
+.campus-route-controls label span { color: #bfcbbf; font-size: 11px; margin-bottom: 4px; }
+.campus-route-controls select, .campus-swap { width: 100%; min-width: 0; min-height: 44px; border: 1px solid #52655a; border-radius: 6px; color: #f1f4ed; background: #29382f; }
+.campus-route-controls select { padding: 0 6px; font-size: 12px; }
+.campus-swap { display: grid; place-items: center; }
+.campus-swap:disabled { opacity: .5; cursor: default; }
+.campus-map :focus-visible { outline-color: #dfedba; }
+.campus-canvas { display: block; width: 100%; background: #151c1a; }
+.campus-route-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; padding: 9px 10px 4px; font-size: 12px; }
+.campus-route-info strong { color: #dfedba; }
+.campus-note, .campus-attribution { padding: 0 10px; margin: 4px 0 8px; font-size: 11px; color: #bfcbbf; }
+.campus-attribution { display: flex; flex-wrap: wrap; gap: 3px 8px; }
+.campus-attribution a { color: inherit; }
