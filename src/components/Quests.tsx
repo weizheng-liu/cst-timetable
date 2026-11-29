@@ -1,4 +1,4 @@
-import { ChevronRight, ExternalLink, KeyRound, RefreshCw } from "lucide-preact";
+import { Bell, CalendarClock, Check, ChevronRight, ClipboardList, ExternalLink, KeyRound, RefreshCw, Video } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { ALERT_LABEL } from "../lib/alerts";
 import { CanvasError, DEFAULT_PROXY, detailPath, fetchDetail, type CanvasConfig, type CanvasDetail, type CanvasItem } from "../lib/canvas";
@@ -10,9 +10,13 @@ import type { Course } from "../lib/types";
 export const QUEST_LABEL: Record<QuestKind, string> = { exam: k("試験"), legend: k("重要"), world: k("オンライン"), commission: k("課題") };
 /** 原神テーマでの呼び名 */
 export const QUEST_LORE: Record<QuestKind, string> = { exam: k("魔神任務"), legend: k("伝説任務"), world: k("世界任務"), commission: k("依頼") };
+const QUEST_ICON = { exam: CalendarClock, legend: Bell, world: Video, commission: ClipboardList };
 
-/** 任務の菱形（原神の任務マーカー）。色は種類ごと、中に「!」 */
-export function QuestMark({ kind, size = 16, done }: { kind: QuestKind; size?: number; done?: boolean }) {
+export function QuestMark({ kind, size = 16, done, lore }: { kind: QuestKind; size?: number; done?: boolean; lore?: boolean }) {
+  if (!lore) {
+    const Icon = done ? Check : QUEST_ICON[kind];
+    return <Icon class={`qmark qmark-symbol q-${kind} ${done ? "done" : ""}`} size={size} aria-hidden="true" />;
+  }
   return (
     <svg class={`qmark q-${kind} ${done ? "done" : ""}`} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
       <path d="M10 1.2 18.8 10 10 18.8 1.2 10Z" class="qm-out" />
@@ -30,7 +34,7 @@ function when(q: Quest, today: string) {
   return { rel, urgent: n <= 2 };
 }
 
-function QuestRow({ q, today, onOpen }: { q: Quest; today: string; onOpen: (q: Quest) => void }) {
+function QuestRow({ q, today, onOpen, lore }: { q: Quest; today: string; onOpen: (q: Quest) => void; lore: boolean }) {
   const w = when(q, today);
   // シラバス由来（本文なし）は科目名を見出しに、種類だけを下に
   const title = q.title || q.course?.name || sub(q);
@@ -38,7 +42,7 @@ function QuestRow({ q, today, onOpen }: { q: Quest; today: string; onOpen: (q: Q
   return (
     <li class={`quest q-${q.kind} ${q.done ? "is-done" : ""} ${w.urgent && !q.done ? "is-urgent" : ""}`}>
       <button class="quest-row" onClick={() => onOpen(q)}>
-        <QuestMark kind={q.kind} done={q.done} />
+        <QuestMark kind={q.kind} done={q.done} lore={lore} />
         <span class="quest-main">
           <b>{title}</b>
           <small>
@@ -60,7 +64,7 @@ function QuestRow({ q, today, onOpen }: { q: Quest; today: string; onOpen: (q: Q
 }
 
 /** 時間割の上の「任務の追跡」：急ぎの 3 件まで */
-export function QuestStrip({ quests, today, onOpen, onAll, syncing }: { quests: Quest[]; today: string; onOpen: (q: Quest) => void; onAll: () => void; syncing?: boolean }) {
+export function QuestStrip({ quests, today, onOpen, onAll, syncing, lore }: { quests: Quest[]; today: string; onOpen: (q: Quest) => void; onAll: () => void; syncing?: boolean; lore: boolean }) {
   const open = quests.filter((q) => !q.done);
   if (!open.length && !syncing) return null;
   const highlights = [open.find((q) => q.kind === "exam"), open.find((q) => q.kind === "commission")].filter(Boolean);
@@ -68,7 +72,7 @@ export function QuestStrip({ quests, today, onOpen, onAll, syncing }: { quests: 
   return (
     <section class="quest-strip" aria-label={t("任務")}>
       <button class="quest-head" onClick={onAll}>
-        <QuestMark kind={open[0]?.kind ?? "commission"} size={14} />
+        <QuestMark kind={open[0]?.kind ?? "commission"} size={14} lore={lore} />
         <b>{t("任務")}</b>
         <span class="quest-count num">{open.length}</span>
         {syncing && <RefreshCw size={12} class="spin" aria-label={t("同期中")} />}
@@ -79,7 +83,7 @@ export function QuestStrip({ quests, today, onOpen, onAll, syncing }: { quests: 
       </button>
       <ul class="quest-list">
         {open.filter((q) => featured.has(q)).map((q) => (
-          <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} />
+          <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} lore={lore} />
         ))}
       </ul>
     </section>
@@ -115,7 +119,7 @@ export function QuestPanel({ quests, today, canvas, syncing, onSync, onCanvas, o
           const n = (x === "all" ? quests : quests.filter((q) => q.kind === x)).filter((q) => !q.done).length;
           return (
             <button key={x} role="tab" aria-selected={tab === x} class={`quest-tab ${x !== "all" ? `q-${x}` : ""}`} onClick={() => setTab(x)}>
-              {x !== "all" && <QuestMark kind={x} size={12} />}
+              {x !== "all" && <QuestMark kind={x} size={12} lore={lore} />}
               <span>{x === "all" ? t("すべて") : lore ? t(QUEST_LORE[x]) : t(QUEST_LABEL[x])}</span>
               <small class="num">{n}</small>
             </button>
@@ -130,7 +134,7 @@ export function QuestPanel({ quests, today, canvas, syncing, onSync, onCanvas, o
           <div class="section-label">{t(WEEK[g.w])}</div>
           <ul class="quest-list">
             {g.qs.map((q) => (
-              <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} />
+              <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} lore={lore} />
             ))}
           </ul>
         </section>
@@ -140,7 +144,7 @@ export function QuestPanel({ quests, today, canvas, syncing, onSync, onCanvas, o
           <div class="section-label">{t("任務完了")}</div>
           <ul class="quest-list">
             {done.map((q) => (
-              <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} />
+              <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} lore={lore} />
             ))}
           </ul>
         </section>
@@ -247,7 +251,7 @@ const SUBMIT: Record<string, string> = {
 };
 
 /** Canvas の任務 1 件の中身：締切・配点・提出方法と、課題の説明やお知らせの本文 */
-export function QuestDetail({ item, quest, today, canvas, onCourse }: { item: CanvasItem; quest: Quest | null; today: string; canvas: CanvasConfig; onCourse?: () => void }) {
+export function QuestDetail({ item, quest, today, canvas, onCourse, lore }: { item: CanvasItem; quest: Quest | null; today: string; canvas: CanvasConfig; onCourse?: () => void; lore: boolean }) {
   const [d, setD] = useState<CanvasDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const can = !!canvas.token && !!detailPath(item);
@@ -272,7 +276,7 @@ export function QuestDetail({ item, quest, today, canvas, onCourse }: { item: Ca
   return (
     <>
       <div class={`qd-head q-${item.kind}`}>
-        <QuestMark kind={item.kind} size={18} done={item.done} />
+        <QuestMark kind={item.kind} size={18} done={item.done} lore={lore} />
         <span class="qd-kind">{t(QUEST_LABEL[item.kind])}</span>
         <span class={`qd-state ${item.done ? "done" : n <= 2 ? "urgent" : ""}`}>{item.done ? t("完了") : isPost ? rel : t("締切 {r}", { r: rel })}</span>
       </div>

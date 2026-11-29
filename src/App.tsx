@@ -42,7 +42,7 @@ import { buildIcs } from "./lib/ics";
 import { resolveTimes } from "./lib/periods";
 import { useBackButton } from "./lib/backnav";
 import { LANGS, dayName, k, locale, setLang, t, tv } from "./lib/i18n";
-import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isUnscheduled } from "./lib/schedule";
+import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isUnscheduled, termsOverlap } from "./lib/schedule";
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
@@ -59,6 +59,7 @@ export function App() {
   const [stack, setStack] = useState<Panel[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
   const [duskMode, setDuskMode] = useState<ScheduleMode>("today");
+  const [showAllPeriods, setShowAllPeriods] = useState(false);
   const [duskPage, setDuskPage] = useState<DuskPage>("schedule");
   const [duskEdit, setDuskEdit] = useState<DuskMapEdit | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -293,7 +294,11 @@ export function App() {
   }, [genshin, gp, today, termCourses, st.targets]);
   const failedOpen = gs.failedRequired.filter((r) => !selected.some((c) => gradeKey(c.name) === gradeKey(r.name)));
 
-  const maxPeriod = Math.max(6, ...(dept?.courses ?? []).flatMap((c) => c.slots.map((s) => s.period)));
+  const maxPeriod = Math.max(6, ...allCourses.flatMap((c) => c.slots.map((s) => s.period)));
+  const lastVisiblePeriod = Math.max(4, ...Array.from(cells.keys(), (key) => Number(key.split("-")[1])));
+  const visiblePeriods = showAllPeriods ? maxPeriod : lastVisiblePeriod;
+  const hasHiddenPeriods = lastVisiblePeriod < maxPeriod;
+  const hiddenRange = lastVisiblePeriod + 1 === maxPeriod ? `${maxPeriod}` : `${lastVisiblePeriod + 1}–${maxPeriod}`;
   // 土曜は授業を入れていなければ畳んで、平日の列を広くする（ボタンで出せる）
   const satUsed = selected.some((c) => inTerm(c, view) && !isUnscheduled(c) && c.slots.some((x) => x.day === 6));
   const floating = selected.filter((c) => inTerm(c, view) && isUnscheduled(c));
@@ -307,6 +312,36 @@ export function App() {
     }
     setSt((s) => ({ ...s, selected: on ? s.selected.filter((x) => x !== c.id) : [...s.selected, c.id], dataYear: index?.year ?? s.dataYear }));
   };
+
+  function pickCatalogSection(course: Course) {
+    const on = st.selected.includes(course.id);
+    const name = normName(course.name);
+    const sameSubject = (c: Course) => normName(c.name) === name && termsOverlap(c.term, course.term);
+    if (!on && !isUnscheduled(course)) {
+      const clash = clashesWith(course, selected.filter((c) => !sameSubject(c) && !isUnscheduled(c)));
+      if (clash.length) say(t("{name} と時間が重なっています", { name: clash[0].name }));
+    }
+    setSt((s) => {
+      const current = s.selected.includes(course.id);
+      const keep = s.selected.filter((id) => {
+        if (current) return id !== course.id;
+        const other = byId.get(id);
+        return !other || !sameSubject(other);
+      });
+      return { ...s, selected: current ? keep : [...keep, course.id], dataYear: index?.year ?? s.dataYear };
+    });
+  }
+
+  function moveCourse(from: Course, to: Course) {
+    const replace = (oldId: string, newId: string) => setSt((s) => {
+      if (!s.selected.includes(oldId) || s.selected.includes(newId)) return s;
+      return { ...s, selected: s.selected.map((id) => id === oldId ? newId : id) };
+    });
+    replace(from.id, to.id);
+    say(t("{name}を{slot}に移しました", { name: from.name, slot: slotText(to.slots) }), {
+      undo: () => replace(to.id, from.id), moved: to.id,
+    });
+  }
 
   const dataReady = !!profile && !!dept && common.length > 0;
   useEffect(() => {
@@ -377,6 +412,7 @@ export function App() {
     quests={quests}
     today={today}
     syncing={syncing}
+    lore={genshin}
     onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))}
     onAll={() => {
       if (dusk) { setDuskPage("quests"); window.scrollTo(0, 0); }
@@ -427,7 +463,6 @@ export function App() {
         mode={duskMode}
         page={duskPage}
         edit={duskEdit}
-        reminders={reminders}
         onMode={setDuskMode}
         onMap={(trip) => push({ kind: "campus", trip: trip ?? undefined, fromDock: true })}
         onCourse={(lesson, day) => push({ kind: "detail", id: lesson.course.id, focus: { day, period: lesson.firstPeriod } })}
@@ -457,10 +492,15 @@ export function App() {
         </p>
       )}
 
-      {showGrid && dept && !satUsed && (
-        <button class="sat-btn" onClick={() => setSt((s) => ({ ...s, showSat: !s.showSat }))}>
-          {st.showSat ? t("土曜日をたたむ") : t("土曜日も表示")}
-        </button>
+      {showGrid && dept && (!satUsed || hasHiddenPeriods) && (
+        <div class="schedule-controls">
+          {hasHiddenPeriods && <button type="button" aria-expanded={showAllPeriods} onClick={() => setShowAllPeriods((show) => !show)}>
+            {t(showAllPeriods ? "{range} 限をたたむ" : "{range} 限を表示", { range: hiddenRange })}
+          </button>}
+          {!satUsed && <button type="button" onClick={() => setSt((s) => ({ ...s, showSat: !s.showSat }))}>
+            {st.showSat ? t("土曜日をたたむ") : t("土曜日も表示")}
+          </button>}
+        </div>
       )}
 
       {!dusk && reminders}
@@ -478,7 +518,7 @@ export function App() {
       {showGrid && (dept ? (
         <Grid
           days={days}
-          periods={maxPeriod}
+          periods={visiblePeriods}
           times={times}
           onPeriod={() => setStack([{ kind: "times" }])}
           cells={cells}
@@ -499,7 +539,7 @@ export function App() {
           }}
         />
       ) : (
-        <GridSkeleton days={days} periods={6} />
+        <GridSkeleton days={days} periods={visiblePeriods} />
       ))}
 
       {floating.length > 0 && (
@@ -513,6 +553,8 @@ export function App() {
           ))}
         </div>
       )}
+
+      {dusk && reminders}
 
       {groupConflicts(termConflicts).map((g) => (
         <div key={g.key} class="note" role="status">
@@ -714,12 +756,11 @@ export function App() {
   }
 
   function applyResolve(o: ResolveOption) {
-    const before = st.selected;
-    const undo = () => setSt((s) => ({ ...s, selected: before }));
     if (o.kind === "move") {
-      setSt((s) => ({ ...s, selected: s.selected.map((id) => (id === o.from.id ? o.to.id : id)) }));
-      say(t("{name}を{slot}に移しました", { name: o.from.name, slot: slotText(o.to.slots) }), { undo, moved: o.to.id });
+      moveCourse(o.from, o.to);
     } else {
+      const before = st.selected;
+      const undo = () => setSt((s) => ({ ...s, selected: before }));
       setSt((s) => ({ ...s, selected: s.selected.filter((id) => id !== o.drop.id) }));
       say(t("{name}を外しました", { name: o.drop.name }), { undo });
     }
@@ -761,7 +802,7 @@ export function App() {
       case "install":
         return { eyebrow: "INSTALL", title: t("ホーム画面に追加"), sub: t("アプリのようにアイコンからすぐ開けます") };
       case "catalog":
-        return { eyebrow: `CATALOG · Y${viewGrade} ${view === "前期" ? "SPRING" : "FALL"}`, title: t("今学期の科目一覧"), sub: t("取れる科目 {n}件 · 時間のボタンで追加", { n: new Set(catalogCourses.map((c) => normName(c.name))).size }) };
+        return { title: t("今学期の科目一覧"), sub: t("取れる科目 {n}件", { n: new Set(catalogCourses.map((c) => normName(c.name))).size }) };
       case "shot":
         return { eyebrow: "IMPORT", title: t("画面写真から取り込む"), sub: t("他の時間割アプリのスクリーンショットを読み取って、学年ごとの計画に並べます") };
       case "import":
@@ -923,9 +964,13 @@ export function App() {
             courses={catalogCourses}
             req={req}
             reqOf={reqOf}
-            selectedIds={new Set(st.selected)}
+            selected={selected}
+            cells={cells}
+            times={times}
+            view={view}
             isPassed={(c) => gs.passed.has(gradeKey(c.name))}
-            onToggle={toggle}
+            onToggle={pickCatalogSection}
+            onMove={moveCourse}
             onOpen={(c) => push({ kind: "detail", id: c.id })}
             homeCampus={homeCampus}
             targetOf={targetOf}
@@ -1072,7 +1117,7 @@ export function App() {
         const it = canvas.items.find((i) => i.id === top.id);
         if (!it) return <p class="muted">{t("この任務は見つかりませんでした（同期で消えた可能性があります）。")}</p>;
         const q = quests.find((x) => x.canvasId === it.id) ?? null;
-        return <QuestDetail item={it} quest={q} today={today} canvas={canvas} onCourse={q?.course ? () => push({ kind: "detail", id: q.course!.id }) : undefined} />;
+        return <QuestDetail item={it} quest={q} today={today} canvas={canvas} lore={genshin} onCourse={q?.course ? () => push({ kind: "detail", id: q.course!.id }) : undefined} />;
       }
       case "quests":
         return (
@@ -1268,7 +1313,6 @@ function groupConflicts(cs: { day: number; period: number; courses: Course[] }[]
 type Toast = { msg: string; undo?: () => void; moved?: string };
 const EN_DAY = ["MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-/** 下部の学分栏：1 目盛 = 10 単位の物差し。修得済は墨、全学年の計画は緋 */
 function CreditBar({ planned, earned, total, onOpen }: { planned: number; earned: number; total: number | null; onOpen: () => void }) {
   const T = total ?? 0;
   const left = T ? Math.max(0, T - earned - planned) : 0;
@@ -1277,43 +1321,17 @@ function CreditBar({ planned, earned, total, onOpen }: { planned: number; earned
   const p = Math.min(100 - e, pct(planned));
   return (
     <footer class="creditbar">
-      <button class="creditbar-in" onClick={onOpen} aria-label={t("単位と卒業要件を開く")}>
-        <span class="cb-line">
-          <span>
-            {t("取得予定")} <b class="num is-plan">{planned}</b>
-            {T ? (
-              <>
-                {" "}/ {t("卒業まで残り")} <b class="num">{left}</b> {t("単位")}
-              </>
-            ) : (
-              " " + t("単位")
-            )}
-          </span>
-          <span class="cb-more">{t("詳細")}</span>
+      <button class="creditbar-in" onClick={onOpen} aria-label={t("単位と卒業要件を開く")} aria-describedby="credit-summary">
+        <span class="cb-line" id="credit-summary">
+          <span>{t("取得予定")} <b class="num is-plan">{planned}</b>{!T && ` ${t("単位")}`}</span>
+          {!!T && <span>{t("卒業まで残り")} <b class="num">{left}</b> {t("単位")}</span>}
         </span>
+        <span class="cb-more" aria-hidden="true">{t("詳細")}</span>
         {T > 0 && (
-          <>
-            <span class="ruler" style={{ "--tick": `${(10 / T) * 100}%` }} role="img" aria-label={t("修得済{e}単位、4年計画{p}単位、残り{l}単位", { e: earned, p: planned, l: left })}>
-              <i class="ruler-done" style={{ width: `${e}%` }} />
-              <i class="ruler-plan" style={{ width: `${p}%` }} />
-            </span>
-            <span class="scale num" aria-hidden="true">
-              {/* 修得済の段が短いと注記どうしが重なるので、そのときは左端に 1 つにまとめる */}
-              {e >= 22 ? (
-                <>
-                  <span style={{ left: 0 }}>0</span>
-                  <span style={{ right: `${100 - e}%`, paddingRight: 4 }}>{t("修得済")} {earned}</span>
-                  <span class="is-plan" style={{ left: `${e}%`, paddingLeft: 4 }}>{t("計画")} {planned}</span>
-                </>
-              ) : (
-                <span style={{ left: 0 }}>
-                  {earned > 0 && `${t("修得済")} ${earned} · `}
-                  <span class="is-plan" style={{ position: "static" }}>{t("計画")} {planned}</span>
-                </span>
-              )}
-              <span style={{ right: 0 }}>{t("卒業")} {T}</span>
-            </span>
-          </>
+          <span class="credit-track" aria-hidden="true">
+            <i class="credit-earned" style={{ width: `${e}%` }} />
+            <i class="credit-planned" style={{ width: `${p}%` }} />
+          </span>
         )}
       </button>
     </footer>

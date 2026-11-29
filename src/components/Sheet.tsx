@@ -55,6 +55,10 @@ export function Sheet({ open, onClose, title, sub, eyebrow, children, headExtra,
         tabIndex={-1}
         ref={ref}
         onTouchStart={(e) => {
+          if (e.target instanceof Element && e.target.closest("[data-sheet-drag-ignore]")) {
+            startY.current = null;
+            return;
+          }
           const body = ref.current?.querySelector(".sheet-body");
           startY.current = body && body.scrollTop > 0 ? null : e.touches[0].clientY;
           if (ref.current) ref.current.style.transition = "none";
