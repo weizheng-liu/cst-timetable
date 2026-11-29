@@ -41,7 +41,7 @@ import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isU
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
-type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string };
+type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "plan" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string };
 
 export function App() {
   const [st, setSt] = usePersistentState();
@@ -319,6 +319,34 @@ export function App() {
     );
 
   const deptName = index?.departments.find((d) => d.code === profile?.dept)?.name ?? "";
+  const termPicker = {
+    label: t("学期"),
+    value: view,
+    onChange: (v: typeof view) => setSt((s) => ({ ...s, view: v })),
+    items: [
+      { v: "前期" as const, label: tv("前期") },
+      { v: "後期" as const, label: tv("後期") },
+    ],
+  };
+  const yearPicker = {
+    label: t("学年ごとの時間割"),
+    value: viewGrade,
+    onChange: (g: number) => setSt((s) => switchPlan(s, g)),
+    items: Array.from({ length: maxGrade }, (_, i) => i + 1).map((g) => ({
+      v: g,
+      label: t("{n}年", { n: g }),
+      aria: `${t("{n}年", { n: g })}${g === nowGrade ? ` ${t("在籍")}` : g < nowGrade ? ` ${t("履修済")}` : ""}${creditsOfYear(g) ? ` ${creditsOfYear(g)}${t("単位")}` : ""}`,
+      mark: g === nowGrade ? ("now" as const) : g < nowGrade ? ("past" as const) : undefined,
+    })),
+  };
+  const profileMenuItem = (
+    <MenuItem
+      icon={<GraduationCap size={18} />}
+      title={t("学科・学年・入学年度")}
+      sub={`${deptName || "—"} · ${t("{n}年", { n: profile?.grade ?? "-" })} · ${t("{y}年度入学", { y: profile?.entryYear ?? "" })}`}
+      onClick={() => push({ kind: "profile" })}
+    />
+  );
 
   return (
     <div class="app">
@@ -330,9 +358,14 @@ export function App() {
         </div>
         <div class="titlerow">
           <h1 class="title">{t("時間割")}</h1>
-          <span class="term num">
-            {index?.year ?? "—"} · {tv(view)}
-          </span>
+          <div class="title-tools">
+            <span class="term num">
+              {index?.year ?? "—"}<span class="title-term"> · {tv(view)}</span>
+            </span>
+            <button class="icon-btn sm title-menu" aria-label={t("その他")} onClick={() => push({ kind: "menu" })}>
+              <MoreHorizontal size={18} />
+            </button>
+          </div>
         </div>
         <div class="selects">
           <button class="chip-btn" onClick={() => push({ kind: "profile" })} aria-label={t("在籍学年：{n}年（変更）", { n: profile?.grade ?? "-" })}>
@@ -340,15 +373,7 @@ export function App() {
             <b>{t("{n}年", { n: profile?.grade ?? "-" })}</b>
             <ChevronRight size={12} class="chev" />
           </button>
-          <Seg
-            label={t("学期")}
-            value={view}
-            onChange={(v) => setSt((s) => ({ ...s, view: v }))}
-            items={[
-              { v: "前期" as const, label: tv("前期") },
-              { v: "後期" as const, label: tv("後期") },
-            ]}
-          />
+          <Seg {...termPicker} />
           <span class="sel-gap" />
           <button class="icon-btn sm" aria-label={t("その他")} onClick={() => push({ kind: "menu" })}>
             <MoreHorizontal size={18} />
@@ -357,20 +382,17 @@ export function App() {
       </header>
 
       <div class="years-row">
+        <button class="chip-btn plan-chip" aria-haspopup="dialog" onClick={() => push({ kind: "plan" })}>
+          <b>{t("{n}年", { n: viewGrade })} · {tv(view)}</b>
+          <ChevronRight size={12} class="chev" />
+        </button>
         <Seg
+          {...yearPicker}
           size="xs"
-          label={t("学年ごとの時間割")}
-          value={viewGrade}
           onChange={(g) => {
-            setSt((s) => switchPlan(s, g));
-            setStack([]);
+            yearPicker.onChange(g);
+            close();
           }}
-          items={Array.from({ length: maxGrade }, (_, i) => i + 1).map((g) => ({
-            v: g,
-            label: t("{n}年", { n: g }),
-            aria: `${t("{n}年", { n: g })}${g === nowGrade ? ` ${t("在籍")}` : g < nowGrade ? ` ${t("履修済")}` : ""}${creditsOfYear(g) ? ` ${creditsOfYear(g)}${t("単位")}` : ""}`,
-            mark: g === nowGrade ? ("now" as const) : g < nowGrade ? ("past" as const) : undefined,
-          }))}
         />
         <GpaStrip pred={pred} gem={genshin} onOpen={() => push({ kind: "goal" })} />
       </div>
@@ -688,6 +710,8 @@ export function App() {
         return { eyebrow: "IMPORT", title: t("履修届確認表から取り込む"), sub: top.codes ? t("ブックマークレットで読み取った時間割CD") : t("学校の確認表を貼り付けると、登録済みの科目を時間割に並べます") };
       case "search":
         return { eyebrow: "SEARCH", title: t("科目を探す"), sub: t("全学年・全時限から（再履修のクラス探しなど）") };
+      case "plan":
+        return { title: t("時間割の設定") };
       case "profile":
         return { title: t("学科・学年") };
       case "times":
@@ -874,6 +898,20 @@ export function App() {
             onOpen={(c) => push({ kind: "detail", id: c.id })}
           />
         );
+      case "plan":
+        return (
+          <div class="plan-fields">
+            <div class="field">
+              <span>{termPicker.label}</span>
+              <Seg {...termPicker} />
+            </div>
+            <div class="field">
+              <span>{yearPicker.label}</span>
+              <Seg {...yearPicker} />
+            </div>
+            {profileMenuItem}
+          </div>
+        );
       case "profile":
         return index ? (
           <Setup
@@ -1004,12 +1042,7 @@ export function App() {
       case "menu":
         return (
           <div class="list" style={{ marginTop: 0 }}>
-            <MenuItem
-              icon={<GraduationCap size={18} />}
-              title={t("学科・学年・入学年度")}
-              sub={`${deptName || "—"} · ${t("{n}年", { n: profile?.grade ?? "-" })} · ${t("{y}年度入学", { y: profile?.entryYear ?? "" })}`}
-              onClick={() => push({ kind: "profile" })}
-            />
+            {profileMenuItem}
             {!install.installed && (
               <MenuItem
                 icon={<Smartphone size={18} />}
