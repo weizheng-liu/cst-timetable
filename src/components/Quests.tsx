@@ -63,29 +63,26 @@ function QuestRow({ q, today, onOpen, lore }: { q: Quest; today: string; onOpen:
   );
 }
 
-/** 時間割の上の「任務の追跡」：急ぎの 3 件まで */
-export function QuestStrip({ quests, today, onOpen, onAll, syncing, lore }: { quests: Quest[]; today: string; onOpen: (q: Quest) => void; onAll: () => void; syncing?: boolean; lore: boolean }) {
+export function QuestStrip({ quests, onAll, syncing, lore }: { quests: Quest[]; onAll: () => void; syncing?: boolean; lore: boolean }) {
   const open = quests.filter((q) => !q.done);
   if (!open.length && !syncing) return null;
-  const highlights = [open.find((q) => q.kind === "exam"), open.find((q) => q.kind === "commission")].filter(Boolean);
-  const featured = new Set([...new Set([...highlights, ...open])].slice(0, 3));
+  const counts = { exam: open.filter((q) => q.kind === "exam").length, commission: open.filter((q) => q.kind === "commission").length };
   return (
     <section class="quest-strip" aria-label={t("任務")}>
-      <button class="quest-head" onClick={onAll}>
-        <QuestMark kind={open[0]?.kind ?? "commission"} size={14} lore={lore} />
+      <button type="button" class="quest-head" onClick={onAll}>
         <b>{t("任務")}</b>
         <span class="quest-count num">{open.length}</span>
+        {(["exam", "commission"] as const).map((kind) => counts[kind] > 0 && (
+          <span key={kind} class="quest-summary-kind">
+            <QuestMark kind={kind} size={12} lore={lore} />{t(QUEST_LABEL[kind])} <span class="num">{counts[kind]}</span>
+          </span>
+        ))}
         {syncing && <RefreshCw size={12} class="spin" aria-label={t("同期中")} />}
         <span class="quest-all">
           {t("すべて")}
           <ChevronRight size={12} />
         </span>
       </button>
-      <ul class="quest-list">
-        {open.filter((q) => featured.has(q)).map((q) => (
-          <QuestRow key={q.key} q={q} today={today} onOpen={onOpen} lore={lore} />
-        ))}
-      </ul>
     </section>
   );
 }

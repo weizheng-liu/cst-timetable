@@ -141,6 +141,7 @@ export const CatalogTimetable = memo(function CatalogTimetable({
     const on = selectedIds.has(course.id);
     const own = optionIds.has(course.id);
     const target = targets.has(course.id);
+    const current = own || target;
     const campus = course.campus ?? (course.classFormat === "オンライン" ? t("オンライン") : "—");
     const away = !!(homeCampus && course.campus && course.campus !== homeCampus);
     const key = normName(course.name);
@@ -155,24 +156,21 @@ export const CatalogTimetable = memo(function CatalogTimetable({
     const movable = scheduled && on && sections.get(key)?.some((c) => c.id !== course.id && c.slots.length && !isUnscheduled(c));
     const action = target ? t("ここに移動") : !own ? t("科目の詳細") : on ? t("外す") : t("時間割に追加");
     const when = scheduled ? slotLabel(course.slots) : t("集中・時間外");
-    const classes = ["catalog-slot", on && "is-selected", collision && "is-conflict", away && "is-away",
+    const Status = target ? ArrowRight : collision ? AlertTriangle : own && on ? Check : own && scheduled && course.slots.length > 1 ? Link2 : null;
+    const classes = ["catalog-slot", current ? "is-current" : "is-other", on && "is-selected", collision && "is-conflict", current && away && "is-away",
       target && "is-target", hovered === course.id && "is-hovered", movingId === course.id && "is-moving"];
     return (
       <div key={course.id} class={classes.filter(Boolean).join(" ")} data-catalog-drop={target ? course.id : undefined}>
         <button type="button" class="catalog-slot-pick" disabled={!!moving && !target}
           aria-pressed={own && !target ? on : undefined}
           aria-label={[course.name, when, campus, teachers, collision, action].filter(Boolean).join(" · ")}
-          title={[when, campus, teachers, collision].filter(Boolean).join(" · ")}
+          title={[current ? "" : course.name, when, campus, teachers, collision].filter(Boolean).join(" · ")}
           onClick={() => moving && target ? chooseTarget(moving, course) : own ? onToggle(course) : onOpen(course)}>
-          {(!own || !scheduled) && <b class="catalog-slot-name">{scheduled ? course.name : when}</b>}
-          <b>{campus}</b>
-          <small>{teachers}</small>
-          {(target || on || collision || (scheduled && course.slots.length > 1)) && <span class="catalog-slot-icons" aria-hidden="true">
-            {target && <ArrowRight size={12} />}
-            {on && <Check size={12} />}
-            {collision && <AlertTriangle size={12} />}
-            {scheduled && course.slots.length > 1 && <Link2 size={12} />}
-          </span>}
+          <span class="catalog-slot-label">
+            <b>{current ? (scheduled ? campus : when) : Array.from(course.name).slice(0, 5).join("")}</b>
+            {Status && <Status size={11} class="catalog-slot-icon" aria-hidden="true" />}
+          </span>
+          {current && <small>{scheduled ? teachers : `${campus} · ${teachers}`}</small>}
         </button>
         {movable && <button type="button" class="catalog-move-handle" data-sheet-drag-ignore
           title={t("{name} のクラスを移動", { name: course.name })}
@@ -182,7 +180,7 @@ export const CatalogTimetable = memo(function CatalogTimetable({
           onPointerUp={(event) => endDrag(event, course)} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
           onClick={(event) => { if (event.detail === 0) setMoving(movingId === course.id ? null : course); }}
           onContextMenu={(event) => event.preventDefault()}>
-          <GripHorizontal size={15} aria-hidden="true" />
+          <GripHorizontal size={13} aria-hidden="true" />
         </button>}
       </div>
     );

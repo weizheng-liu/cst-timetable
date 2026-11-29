@@ -51,7 +51,8 @@ export function CatalogPanel({ courses, req, reqOf, selected, cells, times, view
       </div>
       <p class="cat-guide">{t("マスをタップして選択。選択済みのつまみをドラッグするか、タップして移動先を選べます。")}</p>
       <div class="cat-legend">
-        <span class="is-selected">{t("選択済み")}</span>
+        <span class="is-current">{t("この科目のクラス")}</span>
+        <span class="is-other">{t("選択済みの別科目")}</span>
         <span class="is-conflict">{t("時間が重複")}</span>
         <span class="is-away">{t("別キャンパス")}</span>
       </div>
@@ -67,7 +68,7 @@ export function CatalogPanel({ courses, req, reqOf, selected, cells, times, view
             <ul class="cat-list">
               {cat.get(k.id)!.map((e, i, list) => {
                 const passed = isPassed(e.sections[0]);
-                const onAny = e.sections.some((c) => selectedIds.has(c.id));
+                const chosen = e.sections.find((c) => selectedIds.has(c.id));
                 const tg = targetOf(e.sections[0]);
                 // 別キャンパスだけの科目は、最初の 1 件の前に見出しを入れて下にまとめる
                 const awayHead = e.away && !list[i - 1]?.away;
@@ -77,10 +78,11 @@ export function CatalogPanel({ courses, req, reqOf, selected, cells, times, view
                       {t("ここから {c}キャンパスのみで開講（在籍は {h}）", { c: e.sections[0].campus ?? "—", h: homeCampus ?? "—" })}
                     </li>
                   ),
-                  <li key={e.key} class={`cat-item ${passed ? "passed" : ""} ${onAny ? "has-on" : ""} ${e.away ? "away-item" : ""}`}>
+                  <li key={e.key} class={`cat-item ${passed ? "passed" : ""} ${chosen ? "has-on" : ""} ${e.away ? "away-item" : ""}`}>
                     <div class="cat-top">
-                      <button class="cat-name" onClick={() => onOpen(e.sections[0])}>
+                      <button type="button" class="cat-name" onClick={() => onOpen(chosen ?? e.sections[0])}>
                         <b>{e.name}</b>
+                        <span class="cat-details">{t("詳細")}</span>
                         <span class="cat-meta">
                           <em class="num">{e.credits}</em>{t("単位")}
                           {e.tag && e.tag !== k.label && <> · {tv(e.tag)}</>}
