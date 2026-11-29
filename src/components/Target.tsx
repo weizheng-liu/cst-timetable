@@ -51,7 +51,7 @@ export function TargetsPanel({ courses, isRequired, targetOf, onTarget, gpa, cum
         <span class="small">
           {gpa.gpa != null ? t("目標を決めた {n}/{m}科目 · {c}単位で計算", { n: gpa.set, m: gpa.total, c: gpa.credits }) : t("科目ごとに目標を選ぶと、ここに予測 GPA が出ます")}
         </span>
-        {cumulative != null && <span class="small muted">{t("これまでの GPA {a}（{c}単位）と合わせると通算 {b}", { a: past.gpa!.toFixed(2), c: past.credits, b: cumulative.toFixed(2) })}</span>}
+        {cumulative != null && <span class="small muted">{t("現在の GPA {a}（{c}単位） · 予測通算 {b}", { a: past.gpa!.toFixed(2), c: past.credits, b: cumulative.toFixed(2) })}</span>}
       </div>
       <ul class="goal-list">
         {rows.map((c) => {

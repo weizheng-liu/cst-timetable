@@ -5,6 +5,7 @@
 //   3. シラバス原文から、出席・提出・最低点・評価対象外などの条件の文をそのまま抜き出す
 // 原文に書いていないことは言わない。割合が取れない科目は条件の文だけを出す。
 import { evalParts } from "./data";
+import { GP, gradeKey, isPass, summarize, type Grades } from "./grades";
 import { k } from "./i18n";
 import type { Course, EvalPart } from "./types";
 
@@ -137,8 +138,9 @@ export function mentionsOf(text: string): string[] {
 // ── 科目ごとの目標評価と予測 GPA ──────────────────────
 export type Letter = "S" | "A" | "B" | "C";
 export const LETTERS: Letter[] = ["C", "B", "A", "S"]; // GP 1〜4
-export const GP: Record<Letter, number> = { C: 1, B: 2, A: 3, S: 4 };
 export const MIN: Record<Letter, number> = { C: 60, B: 70, A: 80, S: 90 };
+
+type GpaTarget = { credits: number; goal: Letter | null | undefined };
 
 /**
  * その評価を取る「手間」（0〜100+）。試験の割合が分かれば、試験以外を満点にしたときに試験で要る得点率。
@@ -155,7 +157,7 @@ export function effortFor(st: Strategy, g: Letter): number {
  * 予測 GPA。目標を決めた科目だけを、単位で重み付けして平均する（日本大学の方式：Σ GP×単位 ÷ Σ単位）。
  * 目標のない科目は含めない。決めた科目が 1 つもなければ gpa は null。
  */
-export function predictGpa(items: { credits: number; goal: Letter | null | undefined }[]): { gpa: number | null; credits: number; set: number; total: number } {
+export function predictGpa(items: GpaTarget[]): { gpa: number | null; credits: number; set: number; total: number } {
   let pts = 0;
   let cr = 0;
   let set = 0;
@@ -171,8 +173,19 @@ export function predictGpa(items: { credits: number; goal: Letter | null | undef
   return { gpa: cr ? Math.round((pts / cr) * 100) / 100 : null, credits: cr, set, total };
 }
 
-/** これまでの成績（GPA 対象単位つき）に、今学期の予測を足した通算 GPA。どちらかが無ければ null */
-export function cumulativeGpa(past: { gpa: number | null; credits: number }, now: { gpa: number | null; credits: number }): number | null {
-  if (past.gpa == null || past.credits <= 0 || now.gpa == null || now.credits <= 0) return null;
-  return Math.round(((past.gpa * past.credits + now.gpa * now.credits) / (past.credits + now.credits)) * 100) / 100;
+/** 修得済みの成績を残し、再履修は目標評価で置き換えて予測通算 GPA を出す。 */
+export function cumulativeGpa(grades: Grades, targets: (GpaTarget & { name: string })[]): number | null {
+  if (!Object.values(grades).some((g) => g.credits > 0 && GP[g.grade] != null)) return null;
+
+  const projected = new Map(Object.entries(grades));
+  let hasProjection = false;
+  for (const { name, credits, goal } of targets) {
+    if (!goal || !(credits > 0)) continue;
+    const key = gradeKey(name);
+    const existing = projected.get(key);
+    if (existing && isPass(existing.grade)) continue;
+    projected.set(key, { name, credits, grade: goal });
+    hasProjection = true;
+  }
+  return hasProjection ? summarize(Object.fromEntries(projected), null).gpa : null;
 }

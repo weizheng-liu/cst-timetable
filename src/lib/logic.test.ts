@@ -13,7 +13,7 @@ import { normalizeTime } from "../components/Settings";
 import type { Course, Requirements } from "./types";
 import { resolveOptions, slotText } from "./resolve";
 import { bookmarklet, codesFromHash, entriesFromHash, parseCodes, parseEntries, resolveEntries } from "./importer";
-import { gradeKey, groupTag, summarize } from "./grades";
+import { gradeKey, groupTag, summarize, type Grades } from "./grades";
 import { planRequired } from "./autoplan";
 import { categoryOf, evalParts } from "./data";
 import { customToCourse, sanitizeCustom } from "./custom";
@@ -722,10 +722,34 @@ describe("科目ごとの目標と予測 GPA", () => {
     expect(predictGpa([{ credits: 2, goal: null }, { credits: 0, goal: "S" }])).toEqual({ gpa: null, credits: 0, set: 0, total: 1 });
     expect(predictGpa([])).toEqual({ gpa: null, credits: 0, set: 0, total: 0 });
   });
-  it("通算 GPA は過去の成績と今学期の予測を単位で重み付けする", () => {
-    expect(cumulativeGpa({ gpa: 3.0, credits: 30 }, { gpa: 4.0, credits: 10 })).toBe(3.25);
-    expect(cumulativeGpa({ gpa: null, credits: 0 }, { gpa: 4, credits: 10 })).toBeNull();
-    expect(cumulativeGpa({ gpa: 3, credits: 30 }, { gpa: null, credits: 0 })).toBeNull();
+  it("通算 GPA は合算した単位と評価点から最後に丸める", () => {
+    const grades: Grades = { 数学: { name: "数学", credits: 2, grade: "C" } };
+    expect(cumulativeGpa(grades, [
+      { name: "物理", credits: 5, goal: "B" },
+      { name: "英語", credits: 1, goal: "C" },
+    ])).toBe(1.63); // (2 + 10 + 1) / 8
+  });
+  it("通算 GPA では再履修の目標で不合格の成績を置き換え、同じ科目は一度だけ数える", () => {
+    const grades: Grades = {
+      [gradeKey("回路理論Ⅰ")]: { name: "回路理論Ⅰ", credits: 2, grade: "D" },
+      物理: { name: "物理", credits: 2, grade: "B" },
+      留学認定: { name: "留学認定", credits: 4, grade: "N" },
+    };
+    expect(cumulativeGpa(grades, [
+      { name: "回路理論 I", credits: 2, goal: "A" },
+      { name: "回路理論Ⅰ", credits: 2, goal: "A" },
+      { name: "物理", credits: 2, goal: "S" },
+      { name: "留学認定", credits: 4, goal: "S" },
+      { name: "英語", credits: 2, goal: "S" },
+    ])).toBe(3); // (6 + 4 + 8) / 6
+    expect(grades[gradeKey("回路理論Ⅰ")].grade).toBe("D");
+  });
+  it("GPA 対象の実績と予測に使える目標がそろうときだけ通算 GPA を出す", () => {
+    const grades: Grades = { 数学: { name: "数学", credits: 2, grade: "B" } };
+    const targets = [{ name: "数学", credits: 2, goal: "S" as const }];
+    expect(cumulativeGpa({}, targets)).toBeNull();
+    expect(cumulativeGpa(grades, targets)).toBeNull();
+    expect(cumulativeGpa(grades, [{ name: "英語", credits: 2, goal: null }])).toBeNull();
   });
 });
 

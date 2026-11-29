@@ -10,7 +10,7 @@ import type { ReqCourse, Requirements } from "./types";
  */
 export type Grade = "S" | "A" | "B" | "C" | "D" | "E" | "N";
 export const GRADE_LIST: Grade[] = ["S", "A", "B", "C", "D", "E", "N"];
-export const GP: Record<Grade, number | null> = { S: 4, A: 3, B: 2, C: 1, D: 0, E: 0, N: null };
+export const GP = { S: 4, A: 3, B: 2, C: 1, D: 0, E: 0, N: null } as const satisfies Record<Grade, number | null>;
 export const isPass = (g: Grade) => g !== "D" && g !== "E";
 
 /** 成績 1 件。キーは科目名の正規化（同じ科目の別クラス・別年度でも同じ科目として扱う） */
