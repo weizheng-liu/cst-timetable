@@ -216,8 +216,13 @@ export function GenshinTools({ assets, prefs, onPrefs, onAdd, onRemove }: ToolsP
         {picker("chara", t("追加"))}
       </div>
       <p class="small faint" style={{ margin: "8px 0 0" }}>
-        {t("透過 PNG のスタンプがきれいです。科目ごとに自動で割り当て、科目の詳細でキャラをタップすると替えられます。画像はこの端末にだけ保存され、どこにも送信されません。")}
+        {t("最初から入っている背景とキャラに加えて、自分の画像も足せます（透過 PNG がきれい）。キャラは科目ごとに自動で割り当て、科目の詳細でタップすると替えられます。自分で足した画像はこの端末にだけ保存されます。")}
       </p>
+      {prefs.hidden.length > 0 && (
+        <button class="btn ghost block" style={{ marginTop: 8 }} onClick={() => onPrefs({ ...prefs, hidden: [] })}>
+          {t("隠した画像を元に戻す")}
+        </button>
+      )}
 
       <label class="gs-toggle">
         <input type="checkbox" checked={prefs.corner} onChange={(e) => onPrefs({ ...prefs, corner: (e.target as HTMLInputElement).checked })} />

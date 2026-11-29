@@ -10,6 +10,20 @@ export interface Asset {
   addedAt: number;
 }
 
+/** サイトに同梱した背景・キャラ（public/genshin）。削除は「隠す」扱い */
+const BG_N = 5;
+const CHARA_NAMES = ["paimon_wave", "nahida_good", "paimon_ok", "paimon_thumb", "nahida_drink", "hutao_leave", "raiden", "xiangling", "sara_fish"];
+export const BUILTIN: Asset[] = [
+  ...Array.from({ length: BG_N }, (_, i) => ({ id: `gs-bg-${i + 1}`, kind: "bg" as const, data: `${import.meta.env.BASE_URL}genshin/bg-${i + 1}.jpg`, addedAt: 0 })),
+  ...CHARA_NAMES.map((n) => ({ id: `gs-${n}`, kind: "chara" as const, data: `${import.meta.env.BASE_URL}genshin/${n}.webp`, addedAt: 0 })),
+];
+export const isBuiltin = (id: string) => BUILTIN.some((a) => a.id === id);
+
+/** 同梱（隠したもの以外）+ 自分で足した画像 */
+export async function allAssets(hidden: string[]): Promise<Asset[]> {
+  return [...BUILTIN.filter((a) => !hidden.includes(a.id)), ...(await listAssets())];
+}
+
 const DB = "cst-timetable-assets";
 const STORE = "img";
 
@@ -72,14 +86,15 @@ export async function shrink(file: File, kind: AssetKind): Promise<string> {
 
 /** 選んでいる背景・科目ごとのキャラ・祈願演出を見た日 */
 export interface GenshinPrefs {
-  bg: string | null; // null = 既定の空
+  bg: string | null; // null = 既定の空（CSS の空）。初期値は同梱の背景 1
+  hidden: string[]; // 隠した同梱画像
   chara: Record<string, string>; // 科目名の正規化 → キャラ画像 id（なければ自動で割り当て）
   corner: boolean; // 時間割の隅にキャラを出す
   wish: boolean; // S の科目がある日に流れ星の演出
   wishSeen: string | null; // 最後に演出を見た日（YYYY-MM-DD）
 }
 const PREF_KEY = "cst-timetable:genshin";
-export const defaultPrefs = (): GenshinPrefs => ({ bg: null, chara: {}, corner: true, wish: true, wishSeen: null });
+export const defaultPrefs = (): GenshinPrefs => ({ bg: "gs-bg-1", hidden: [], chara: {}, corner: true, wish: true, wishSeen: null });
 
 export function loadPrefs(): GenshinPrefs {
   try {
@@ -89,7 +104,8 @@ export function loadPrefs(): GenshinPrefs {
     const chara: Record<string, string> = {};
     if (x.chara && typeof x.chara === "object") for (const [k, v] of Object.entries(x.chara).slice(0, 300)) if (typeof v === "string" && k.length <= 80) chara[k] = v;
     return {
-      bg: typeof x.bg === "string" ? x.bg : null,
+      bg: typeof x.bg === "string" || x.bg === null ? x.bg : b.bg,
+      hidden: Array.isArray(x.hidden) ? x.hidden.filter((h: unknown): h is string => typeof h === "string").slice(0, 50) : [],
       chara,
       corner: x.corner !== false,
       wish: x.wish !== false,

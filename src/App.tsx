@@ -12,7 +12,7 @@ import { TargetsPanel } from "./components/Target";
 import { Seg } from "./components/Seg";
 import { openQuest, QuestPanel, QuestStrip } from "./components/Quests";
 import { CornerCharas, GenshinTools, Primogem, WishIntro } from "./components/Genshin";
-import { addAsset, charaFor, listAssets, loadPrefs, removeAsset, savePrefs, shrink, type Asset, type GenshinPrefs } from "./lib/assets";
+import { addAsset, allAssets, charaFor, isBuiltin, loadPrefs, removeAsset, savePrefs, shrink, type Asset, type GenshinPrefs } from "./lib/assets";
 import { CanvasError, fetchCanvas, isStale, loadCanvas, saveCanvas, type CanvasConfig } from "./lib/canvas";
 import { inWindow, matchCourse, questByCourse, questFromAlert, sortQuests, type Quest } from "./lib/quests";
 import { cumulativeGpa, focusOf, predictGpa, type Letter } from "./lib/strategy";
@@ -83,8 +83,8 @@ export function App() {
   const [gp, setGpState] = useState<GenshinPrefs>(loadPrefs);
   const setGp = (p: GenshinPrefs) => (savePrefs(p), setGpState(p));
   useEffect(() => {
-    if (genshin) listAssets().then(setAssets);
-  }, [genshin]);
+    if (genshin) allAssets(gp.hidden).then(setAssets);
+  }, [genshin, gp.hidden.join()]);
   const charas = assets.filter((a) => a.kind === "chara");
   const bgData = genshin && gp.bg ? assets.find((a) => a.id === gp.bg)?.data ?? null : null;
   useEffect(() => {
@@ -924,13 +924,15 @@ export function App() {
                         /* 読めない画像・容量オーバーは飛ばす */
                       }
                     }
-                    setAssets(await listAssets());
+                    setAssets(await allAssets(gp.hidden));
                     say(added ? t("{n}枚を追加しました", { n: added }) : t("この画像は読み込めませんでした"));
                   }}
                   onRemove={async (id) => {
-                    await removeAsset(id).catch(() => {});
-                    if (gp.bg === id) setGp({ ...gp, bg: null });
-                    setAssets(await listAssets());
+                    const next = { ...gp, bg: gp.bg === id ? null : gp.bg };
+                    if (isBuiltin(id)) next.hidden = [...gp.hidden, id];
+                    else await removeAsset(id).catch(() => {});
+                    setGp(next);
+                    setAssets(await allAssets(next.hidden));
                   }}
                 />
               ) : null
