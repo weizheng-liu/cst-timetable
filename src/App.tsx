@@ -96,20 +96,41 @@ export function App() {
   const [canvas, setCanvasState] = useState<CanvasConfig>(loadCanvas);
   const setCanvas = (c: CanvasConfig) => (saveCanvas(c), setCanvasState(c));
   const [syncing, setSyncing] = useState(false);
-  const syncCanvas = async (cfg: CanvasConfig = canvas) => {
-    if (!cfg.token || syncing) return;
+  const canvasRef = useRef(canvas);
+  canvasRef.current = canvas;
+  // 設定を変える（連携解除・トークン差し替え）たびに世代を進め、古い同期の結果は捨てる
+  const canvasGen = useRef(0);
+  const syncingGen = useRef(-1);
+  const syncCanvas = async (cfg: CanvasConfig = canvasRef.current) => {
+    const my = canvasGen.current;
+    if (!cfg.token || syncingGen.current === my) return;
+    syncingGen.current = my;
     setSyncing(true);
     try {
       const items = await fetchCanvas(cfg, tokyoToday());
-      setCanvas({ ...cfg, items, syncedAt: new Date().toISOString(), error: null });
+      if (canvasGen.current === my) setCanvas({ ...cfg, items, syncedAt: new Date().toISOString(), error: null });
     } catch (e) {
-      setCanvas({ ...cfg, error: e instanceof CanvasError ? e.code : "other" });
+      if (canvasGen.current === my) setCanvas({ ...cfg, error: e instanceof CanvasError ? e.code : "other" });
     } finally {
-      setSyncing(false);
+      if (canvasGen.current === my) {
+        syncingGen.current = -1;
+        setSyncing(false);
+      }
     }
   };
+  // 起動時・画面に戻ったとき・開きっぱなしなら 5 分ごとに、30 分たっていれば同期（トークン切れは自動では再試行しない）
   useEffect(() => {
-    if (canvas.token && isStale(canvas)) syncCanvas();
+    const tick = () => {
+      const c = canvasRef.current;
+      if (c.token && c.error !== "token" && isStale(c) && document.visibilityState !== "hidden") syncCanvas(c);
+    };
+    tick();
+    const id = setInterval(tick, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
   const times = useMemo(() => resolveTimes(st.periodTimes), [st.periodTimes]);
 
@@ -941,7 +962,11 @@ export function App() {
             onSync={() => syncCanvas()}
             onCanvas={(c) => {
               const next = { ...canvas, ...c, items: c.token ? canvas.items : [], error: null, syncedAt: c.token ? canvas.syncedAt : null };
+              canvasGen.current++;
+              syncingGen.current = -1;
+              setSyncing(false);
               setCanvas(next);
+              canvasRef.current = next;
               if (c.token) syncCanvas(next);
             }}
             onOpen={(q) => openQuest(q, (c) => push({ kind: "detail", id: c.id }))}
