@@ -13,7 +13,7 @@ import { Seg } from "./components/Seg";
 import { openQuest, QuestDetail, QuestPanel, QuestStrip, QUEST_LABEL } from "./components/Quests";
 import { CornerCharas, GenshinTools, Primogem, WishIntro } from "./components/Genshin";
 import { addAsset, allAssets, charaFor, isBuiltin, loadPrefs, removeAsset, savePrefs, shrink, type Asset, type GenshinPrefs } from "./lib/assets";
-import { CanvasError, fetchCanvas, isStale, loadCanvas, saveCanvas, type CanvasConfig } from "./lib/canvas";
+import { CanvasError, clearDetailCache, fetchCanvas, isStale, loadCanvas, saveCanvas, type CanvasConfig } from "./lib/canvas";
 import { inWindow, matchCourse, questByCourse, questFromAlert, sortQuests, type Quest } from "./lib/quests";
 import { cumulativeGpa, focusOf, predictGpa, type Letter } from "./lib/strategy";
 import { useInstall } from "./lib/pwa";
@@ -108,7 +108,10 @@ export function App() {
     setSyncing(true);
     try {
       const items = await fetchCanvas(cfg, tokyoToday());
-      if (canvasGen.current === my) setCanvas({ ...cfg, items, syncedAt: new Date().toISOString(), error: null });
+      if (canvasGen.current === my) {
+        clearDetailCache();
+        setCanvas({ ...cfg, items, syncedAt: new Date().toISOString(), error: null });
+      }
     } catch (e) {
       if (canvasGen.current === my) setCanvas({ ...cfg, error: e instanceof CanvasError ? e.code : "other" });
     } finally {
@@ -975,6 +978,7 @@ export function App() {
             onCanvas={(c) => {
               const next = { ...canvas, ...c, items: c.token ? canvas.items : [], error: null, syncedAt: c.token ? canvas.syncedAt : null };
               canvasGen.current++;
+              clearDetailCache();
               syncingGen.current = -1;
               setSyncing(false);
               setCanvas(next);

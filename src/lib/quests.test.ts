@@ -68,3 +68,19 @@ describe("Canvas の中身", () => {
     expect(detailPath({ type: "wiki_page", cid: "1", pid: "1" })).toBeNull();
   });
 });
+
+import { CanvasError, fetchDetail } from "./canvas";
+describe("任務の中身の取得", () => {
+  const it1 = { id: "assignment:1", kind: "commission" as const, type: "assignment", title: "x", course: "c", date: "2026-12-01", time: null, url: null, done: false, cid: "1", pid: "1" };
+  const cfg = { proxy: "https://p.example", token: "tok" };
+  it("古い中継サーバーの 404（上流の印なし）は proxy", async () => {
+    const f = (async () => new Response("path not allowed", { status: 404 })) as unknown as typeof fetch;
+    await expect(fetchDetail(cfg, it1, f)).rejects.toMatchObject({ code: "proxy" });
+  });
+  it("Canvas の 404（上流の印あり）は other", async () => {
+    const f = (async () => new Response("{}", { status: 404, headers: { "X-Upstream-Status": "404" } })) as unknown as typeof fetch;
+    const e = await fetchDetail(cfg, { ...it1, id: "assignment:2" }, f).catch((x) => x);
+    expect(e).toBeInstanceOf(CanvasError);
+    expect(e.code).toBe("other");
+  });
+});

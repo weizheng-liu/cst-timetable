@@ -125,6 +125,8 @@ export interface CanvasDetail {
 }
 
 const detailCache = new Map<string, CanvasDetail>();
+/** 同期・連携の変更のたびに中身の控えを捨てる（先生が説明を直したら取り直す） */
+export const clearDetailCache = () => detailCache.clear();
 
 /** 任務 1 件の中身。取れた分は表示中だけ覚えておく */
 export async function fetchDetail(cfg: Pick<CanvasConfig, "proxy" | "token">, it: CanvasItem, f: typeof fetch = fetch): Promise<CanvasDetail> {
@@ -139,7 +141,8 @@ export async function fetchDetail(cfg: Pick<CanvasConfig, "proxy" | "token">, it
     throw new CanvasError("network", "network");
   }
   if (res.status === 401) throw new CanvasError("token", "401");
-  if (res.status === 403 && res.headers.get("X-Upstream-Status") == null) throw new CanvasError("proxy", "403");
+  // 中継サーバー自身の拒否（古い worker.js は新しいパスを 404 で断る）には X-Upstream-Status が付かない
+  if ((res.status === 403 || res.status === 404) && res.headers.get("X-Upstream-Status") == null) throw new CanvasError("proxy", String(res.status));
   if (!res.ok) throw new CanvasError("other", String(res.status));
   const x: any = await res.json().catch(() => null);
   if (!x || typeof x !== "object") throw new CanvasError("other", "unexpected");
