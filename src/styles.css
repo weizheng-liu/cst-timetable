@@ -1330,14 +1330,14 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 :root[data-theme="genshin"] .ruler-plan, :root[data-theme="genshin"] .cb-line b.is-plan { background: var(--accent); }
 :root[data-theme="genshin"] .cb-line b.is-plan { background: none; color: var(--accent); }
 /* キャラ */
-:root[data-theme="genshin"] .corner-chara { display: block; position: fixed; z-index: 24; padding: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); }
+:root[data-theme="genshin"] .corner-chara { display: block; position: fixed; z-index: 24; width: 64px; padding: 0; margin: 0; border: 0; background: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); transition: left 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15), top 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+:root[data-theme="genshin"] .corner-chara.dragging { transition: none; cursor: grabbing; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.3)); }
 :root[data-theme="genshin"] .corner-chara img { display: block; width: 100%; height: auto; pointer-events: none; }
-:root[data-theme="genshin"] .corner-chara.cc-0 { top: calc(env(safe-area-inset-top) + 10px); right: max(12px, calc(50vw - 540px + 8px)); width: 60px; }
+:root[data-theme="genshin"] .corner-chara.cc-0 { width: 60px; }
 @media (max-width: 759px) {
   :root[data-theme="genshin"] .corner-chara.cc-0 img { max-height: 64px; object-fit: contain; object-position: top right; }
 }
 :root[data-theme="genshin"] .app { position: relative; }
-:root[data-theme="genshin"] .corner-chara.cc-1 { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 96px); left: 4px; width: 64px; z-index: 2; } /* ページの最後（注記の横）に座る。スクロールすると見える */
 :root[data-theme="genshin"] .brand .eyebrow { display: none; }
 :root[data-theme="genshin"] .titlerow { padding-right: 62px; }
 :root[data-theme="genshin"] .detail-chara { display: block; float: right; width: 104px; margin: -10px -6px 0 8px; padding: 0; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.2)); }
@@ -1407,3 +1407,21 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .qd-html pre { white-space: pre-wrap; font-size: 12.5px; }
 :root[data-theme="genshin"] .qd-body { background: rgba(255, 251, 240, .9); border-color: #e3d3a8; }
 a.btn { text-decoration: none; }
+
+/* 船橋キャンパスの徒歩ルート */
+.campus-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin-left: 8px; color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px; }
+.campus-map { color: #f1f4ed; background: #1a241f; border: 1px solid #405149; border-radius: 12px; overflow: hidden; }
+.campus-route-controls { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); align-items: end; gap: 6px; padding: 10px; }
+.campus-route-controls label, .campus-route-controls label span { display: block; min-width: 0; }
+.campus-route-controls label span { color: #bfcbbf; font-size: 11px; margin-bottom: 4px; }
+.campus-route-controls select, .campus-swap { width: 100%; min-width: 0; min-height: 44px; border: 1px solid #52655a; border-radius: 6px; color: #f1f4ed; background: #29382f; }
+.campus-route-controls select { padding: 0 6px; font-size: 12px; }
+.campus-swap { display: grid; place-items: center; }
+.campus-swap:disabled { opacity: .5; cursor: default; }
+.campus-map :focus-visible { outline-color: #dfedba; }
+.campus-canvas { display: block; width: 100%; background: #151c1a; }
+.campus-route-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; padding: 9px 10px 4px; font-size: 12px; }
+.campus-route-info strong { color: #dfedba; }
+.campus-note, .campus-attribution { padding: 0 10px; margin: 4px 0 8px; font-size: 11px; color: #bfcbbf; }
+.campus-attribution { display: flex; flex-wrap: wrap; gap: 3px 8px; }
+.campus-attribution a { color: inherit; }

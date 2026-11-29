@@ -6,6 +6,7 @@ import { MARK_KEY_RE, NOTE_MAX, type Marks } from "./alerts";
 import { sanitizeCustom, type CustomCourse } from "./custom";
 import { detectLang, isLang, type Lang } from "./i18n";
 import { isEmph, type Emph } from "./strategy";
+import { duskBackground, type DuskBackground } from "./dusk-backgrounds";
 
 /**
  * Everything the user does is stored only in this browser (localStorage).
@@ -23,6 +24,7 @@ export interface SavedState {
   earned: Record<string, number>; // already-earned credits per requirement group (optional)
   periodTimes: Record<string, [string, string]>; // user overrides of 時限の開始・終了 ("1": ["09:00","10:40"])
   theme: Theme;
+  duskBackground: DuskBackground;
   showSat: boolean; // 土曜の列を常に出す（土曜に授業があれば自動で出る）
   marks: Marks; // 試験・オンライン回の手動の目印（科目id@日付）。この端末と JSON 保存のみ
   grades: Grades; // 自分で入力した成績（この端末にのみ保存。サーバーへは送らない）
@@ -36,12 +38,12 @@ export interface SavedState {
 
 export type Targets = Record<string, "S" | "A" | "B" | "C">;
 
-export type Theme = "system" | "light" | "dark" | "sepia" | "blueprint" | "scope" | "photo" | "genshin";
-export const THEMES: Theme[] = ["system", "light", "dark", "sepia", "blueprint", "scope", "photo", "genshin"];
+export type Theme = "system" | "light" | "dark" | "sepia" | "blueprint" | "scope" | "photo" | "genshin" | "dusk";
+export const THEMES: Theme[] = ["system", "light", "dark", "sepia", "blueprint", "scope", "photo", "genshin", "dusk"];
 
 const KEY = "cst-timetable:v1";
 
-export const emptyState = (): SavedState => ({ version: 1, profile: null, dataYear: null, selected: [], plans: {}, planGrade: null, view: defaultView(), earned: {}, periodTimes: {}, theme: "system", showSat: false, marks: {}, grades: {}, lang: detectLang(), rotation: {}, custom: [], targets: {}, emph: {}, photoDim: 0.55 });
+export const emptyState = (): SavedState => ({ version: 1, profile: null, dataYear: null, selected: [], plans: {}, planGrade: null, view: defaultView(), earned: {}, periodTimes: {}, theme: "system", duskBackground: "sunset", showSat: false, marks: {}, grades: {}, lang: detectLang(), rotation: {}, custom: [], targets: {}, emph: {}, photoDim: 0.55 });
 
 export function defaultView(d = new Date()): "前期" | "後期" {
   const m = d.getMonth() + 1;
@@ -121,6 +123,7 @@ export function sanitize(x: any): SavedState {
     earned,
     periodTimes,
     theme: THEMES.includes(x.theme) ? x.theme : "system",
+    duskBackground: duskBackground(x.duskBackground).id,
     showSat: x.showSat === true,
     marks,
     grades,

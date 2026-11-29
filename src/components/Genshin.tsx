@@ -1,8 +1,8 @@
 import { ImagePlus, Trash2, X } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Category } from "../lib/data";
 import { k, t } from "../lib/i18n";
-import type { Asset, GenshinPrefs } from "../lib/assets";
+import type { Asset, CornerPos, GenshinPrefs } from "../lib/assets";
 
 /**
  * 原神テーマの部品。公式のロゴ・立ち絵・フォントは使わず、元素の記号・原石・流れ星は自作の SVG。
@@ -141,17 +141,162 @@ export function WishIntro({ name, sub, onDone }: { name: string; sub: string; on
   );
 }
 
-/** 時間割の隅に座るキャラ（タップでこの表示中は隠す） */
-export function CornerCharas({ charas }: { charas: Asset[] }) {
-  const [hidden, setHidden] = useState<string[]>([]);
-  const shown = charas.slice(0, 2).filter((c) => !hidden.includes(c.id));
+const CORNER_DEFAULT: CornerPos[] = [
+  { side: "r", y: 0.02 },
+  { side: "l", y: 0.9 },
+];
+const EDGE = 8; // 画面の端からの余白
+const GAP = 6; // 2 人の間の最小のすき間
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+const hits = (a: Box, b: Box) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
+
+/**
+ * 時間割の隅に座るキャラ（2 人まで）。
+ * タップで別のキャラに替わる。ドラッグで動かすと、手を離した所から一番近い左右の端へ跳ねて寄る。
+ * 2 人が重ならないように、動かしている途中も離した後も押し出す。
+ */
+export function CornerCharas({ charas, pos, onPos }: { charas: Asset[]; pos: Record<string, CornerPos>; onPos: (p: Record<string, CornerPos>) => void }) {
+  const n = Math.min(2, charas.length);
+  const [pick, setPick] = useState<number[]>([0, 1]); // 各スロットが今出しているキャラ（charas の番号）
+  const [live, setLive] = useState<Record<number, Box> | null>(null); // ドラッグ中の位置
+  const liveRef = useRef<Record<number, Box> | null>(null);
+  const [, bump] = useState(0);
+  const els = useRef<(HTMLButtonElement | null)[]>([]);
+  const drag = useRef<{ i: number; dx: number; dy: number; x0: number; y0: number; moved: boolean } | null>(null);
+  const dragged = useRef(false); // ドラッグのあとに続く click は替えない
+
+  // 画面の大きさが変わったとき・初回描画のあとに、置き場所を測り直す
+  useEffect(() => {
+    const f = () => bump((v) => v + 1);
+    f();
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  }, []);
+
+  const size = (i: number) => {
+    const el = els.current[i];
+    return { w: el ? el.offsetWidth || 60 : 60, h: el ? el.offsetHeight || 60 : 60 };
+  };
+  const rest = (i: number): Box => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const { w, h } = size(i);
+    const p = pos[`cc${i}`] ?? CORNER_DEFAULT[i];
+    return {
+      x: p.side === "l" ? EDGE : vw - w - EDGE,
+      y: EDGE + p.y * Math.max(0, vh - h - 2 * EDGE),
+      w,
+      h,
+    };
+  };
+  const setBox = (i: number, b: Box | null) => {
+    liveRef.current = b ? { ...(liveRef.current ?? {}), [i]: b } : null;
+    setLive(liveRef.current);
+  };
+
+  const cycle = (i: number) =>
+    setPick((cur) => {
+      const next = [...cur];
+      let k = (next[i] + 1) % charas.length;
+      if (charas.length > 1 && k === next[1 - i]) k = (k + 1) % charas.length; // 2 人が同じ絵にならないように
+      next[i] = k;
+      return next;
+    });
+
+  const onDown = (i: number) => (e: PointerEvent) => {
+    const el = els.current[i];
+    if (!el) return;
+    el.setPointerCapture(e.pointerId);
+    const r = rest(i);
+    drag.current = { i, dx: e.clientX - r.x, dy: e.clientY - r.y, x0: e.clientX, y0: e.clientY, moved: false };
+  };
+
+  const onMove = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; // 少しの揺れは無視（タップ扱い）
+    d.moved = true;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const { w, h } = size(d.i);
+    let cand: Box = { x: clamp(e.clientX - d.dx, 0, vw - w), y: clamp(e.clientY - d.dy, 0, vh - h), w, h };
+    if (n === 2) {
+      const o = rest(1 - d.i);
+      if (hits(cand, o)) {
+        // 相手と重なるなら、相手の上か下へ押し出す
+        const above = cand.y + h / 2 < o.y + o.h / 2;
+        cand = { ...cand, y: clamp(above ? o.y - h - GAP : o.y + o.h + GAP, 0, vh - h) };
+        // それでも重なるなら、直前の安全な位置にとどめる
+        if (hits(cand, o)) cand = liveRef.current?.[d.i] ?? rest(d.i);
+      }
+    }
+    setBox(d.i, cand);
+  };
+
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.moved) return; // 動かさなかった場合は click（タップ・キーボード）で替える
+    dragged.current = true;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const cur = liveRef.current?.[d.i] ?? rest(d.i);
+    // 手を離した位置から近い端へ
+    let side: "l" | "r" = cur.x + cur.w / 2 < vw / 2 ? "l" : "r";
+    if (n === 2) {
+      const o = rest(1 - d.i);
+      const oSide = o.x + o.w / 2 < vw / 2 ? "l" : "r";
+      // 同じ端で上下が重なるなら、反対の端へ回す
+      const vOverlap = cur.y < o.y + o.h + GAP && o.y < cur.y + cur.h + GAP;
+      if (side === oSide && vOverlap) side = side === "l" ? "r" : "l";
+    }
+    const ty = clamp(cur.y, EDGE, vh - cur.h - EDGE);
+    const frac = (ty - EDGE) / Math.max(1, vh - cur.h - 2 * EDGE);
+    setBox(d.i, null); // 表示の位置を消すと、新しい既定の位置へ CSS のアニメーションで寄る
+    onPos({ ...pos, [`cc${d.i}`]: { side, y: Math.min(1, Math.max(0, frac)) } });
+  };
+
+  const onCancel = () => {
+    drag.current = null;
+    setBox(0, null);
+  };
+
   return (
     <>
-      {shown.map((c, i) => (
-        <button key={c.id} class={`corner-chara cc-${charas.indexOf(c)}`} aria-label={t("キャラを隠す")} onClick={() => setHidden((h) => [...h, c.id])}>
-          <img src={c.data} alt="" draggable={false} />
-        </button>
-      ))}
+      {Array.from({ length: n }, (_, i) => {
+        const c = charas[pick[i] % charas.length];
+        const b = live?.[i] ?? rest(i);
+        return (
+          <button
+            key={`cc${i}`}
+            ref={(el) => (els.current[i] = el)}
+            class={`corner-chara cc-${i} ${live?.[i] ? "dragging" : ""}`}
+            style={{ left: `${b.x}px`, top: `${b.y}px` }}
+            aria-label={t("キャラを替える")}
+            title={t("ドラッグで動かす")}
+            onPointerDown={onDown(i)}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onCancel}
+            onClick={() => {
+              if (dragged.current) {
+                dragged.current = false;
+                return;
+              }
+              cycle(i); // タップ・Enter：別のキャラに替える
+            }}
+          >
+            <img src={c.data} alt="" draggable={false} onLoad={() => bump((v) => v + 1)} />
+          </button>
+        );
+      })}
     </>
   );
 }

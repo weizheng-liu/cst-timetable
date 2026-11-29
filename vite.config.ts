@@ -19,5 +19,5 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? "/cst-timetable/",
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   plugins: [preact(), versionFile()],
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  test: { environment: "node", include: ["src/**/*.test.ts", "scripts/campus.test.mjs"] },
 } as any);

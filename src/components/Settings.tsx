@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { Check, ImagePlus, RotateCcw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { PERIOD_TIMES, validRange, type PeriodTimes } from "../lib/periods";
+import { DUSK_BACKGROUNDS, type DuskBackground } from "../lib/dusk-backgrounds";
 import type { Theme } from "../lib/store";
 import { k, t } from "../lib/i18n";
 
@@ -17,7 +18,10 @@ const ART: ThemeOpt[] = [
   { id: "blueprint", label: k("設計図"), sub: k("青焼きの製図用紙・方眼・寸法線") },
   { id: "photo", label: k("写真"), sub: k("好きな写真を背景に（端末内のみ保存）") },
 ];
-const GAME: ThemeOpt[] = [{ id: "genshin", label: k("原神"), sub: k("モンドの空・星の数で目標・元素で区分・任務で締切") }];
+const GAME: ThemeOpt[] = [
+  { id: "genshin", label: k("原神"), sub: k("モンドの空・星の数で目標・元素で区分・任務で締切") },
+  { id: "dusk", label: k("GTA 6 風"), sub: k("全面の背景・船橋のミニマップ・授業までの残り時間") },
+];
 
 interface ThemeProps {
   value: Theme;
@@ -92,6 +96,26 @@ export function ThemePicker({ value, onChange, hasPhoto, onPhoto, dim, onDim, ex
         </div>
       )}
     </>
+  );
+}
+
+export function DuskBackgroundPicker({ value, onChange }: { value: DuskBackground; onChange: (value: DuskBackground) => void }) {
+  return (
+    <fieldset class="dusk-background-picker">
+      <legend class="section-label">{t("GTA 6 風の背景")}</legend>
+      <div class="dusk-background-options">
+        {DUSK_BACKGROUNDS.map(({ id, name, thumb }) => (
+          <label key={id} class="dusk-background-option">
+            <input type="radio" name="dusk-background" checked={value === id} onChange={() => onChange(id)} />
+            <span>
+              <img alt="" src={thumb} loading="lazy" width={240} height={160} />
+              {value === id && <Check size={15} class="dusk-background-check" aria-hidden="true" />}
+              <b>{t(name)}</b>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

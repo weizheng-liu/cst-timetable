@@ -1,4 +1,4 @@
-import { ExternalLink, Plus, Check, AlertTriangle, MonitorPlay, LayoutList, Languages } from "lucide-preact";
+import { ExternalLink, Plus, Check, AlertTriangle, MonitorPlay, LayoutList, Languages, MapPin } from "lucide-preact";
 import { EVAL_CATEGORY, evalParts, roomOf } from "../lib/data";
 import { slotLabel } from "../lib/periods";
 import type { Course, ReqCourse } from "../lib/types";
@@ -19,6 +19,7 @@ interface Props {
   clash: Course[];
   status?: Eligible;
   onToggle: (c: Course) => void;
+  onCampusMap?: () => void;
   marks?: Marks;
   onMark?: (s: Session, what: Flag) => void;
   onNote?: (s: Session, text: string) => void;
@@ -38,7 +39,7 @@ interface Props {
 
 const md = dateLabel;
 
-export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal, emph, onEmph, chara }: Props) {
+export function CourseDetail({ c, on, req, clash, status, onToggle, onCampusMap, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal, emph, onEmph, chara }: Props) {
   const { parts, complete } = evalParts(c);
   const sum = parts.reduce((s, p) => s + p.percent, 0) || 1;
   const regular = c.sessions.filter((s) => s.kind === "regular");
@@ -190,6 +191,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
           {c.onlineMethod ? `（${c.onlineMethod}）` : ""}
           {c.campus ? ` · ${c.campus}` : ""}
           {roomOf(c) ? ` · ${t("教室")} ${roomOf(c)}` : ` · ${t("教室未定")}`}
+          {onCampusMap && <button type="button" class="campus-link" onClick={onCampusMap}><MapPin size={14} aria-hidden="true" />{t("船橋キャンパスマップ")}</button>}
         </dd>
         <dt>{t("時間割CD")}</dt>
         <dd class="num">

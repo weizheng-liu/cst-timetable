@@ -57,10 +57,32 @@ export function Sheet({ open, onClose, title, sub, eyebrow, children, headExtra,
         onTouchStart={(e) => {
           const body = ref.current?.querySelector(".sheet-body");
           startY.current = body && body.scrollTop > 0 ? null : e.touches[0].clientY;
+          if (ref.current) ref.current.style.transition = "none";
+        }}
+        onTouchMove={(e) => {
+          // 指についてくる：下へ引いた分だけ動かす（横長画面の右パネルは対象外）
+          const el = ref.current;
+          if (startY.current == null || !el || window.innerWidth >= 760) return;
+          const dy = e.touches[0].clientY - startY.current;
+          if (dy <= 0) return;
+          el.style.transform = `translateY(${dy}px)`;
+          if (e.cancelable) e.preventDefault();
         }}
         onTouchEnd={(e) => {
-          if (startY.current != null && e.changedTouches[0].clientY - startY.current > 90) onClose();
+          const el = ref.current;
+          const dy = startY.current == null ? 0 : e.changedTouches[0].clientY - startY.current;
           startY.current = null;
+          if (!el) return;
+          el.style.transition = "";
+          if (dy > 90) {
+            // 閉じる：指の位置から下へ滑らせて閉じる
+            el.style.transition = "transform 0.22s var(--ease)";
+            el.style.transform = "translateY(100%)";
+            onClose();
+          } else {
+            // 戻す：手を離した位置から元の位置へ
+            el.style.transform = "";
+          }
         }}
       >
         <div class="grabber" />

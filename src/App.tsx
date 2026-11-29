@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AlertTriangle, Award, ClipboardList, Flag, GraduationCap, ImagePlus, Languages, LayoutList, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
+import { AlertTriangle, Award, ClipboardList, Flag, GraduationCap, ImagePlus, Languages, LayoutList, MapPin, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
 import { ConflictResolve } from "./components/ConflictResolve";
 import { GradesPanel } from "./components/Grades";
 import { SearchPanel } from "./components/SearchPanel";
@@ -22,14 +22,19 @@ import { entriesFromHash, type Entry } from "./lib/importer";
 import { setNote, tokyoToday, tokyoWeekday, toggleMark, upcoming, type Alert } from "./lib/alerts";
 import { gradeKey, groupTag, mergeEarned, summarize } from "./lib/grades";
 import { planRequired } from "./lib/autoplan";
-import { PeriodEditor, ThemePicker } from "./components/Settings";
+import { DuskBackgroundPicker, PeriodEditor, ThemePicker } from "./components/Settings";
 import { Grid, GridSkeleton, ScopeTrace } from "./components/Grid";
 import { Sheet } from "./components/Sheet";
 import { SlotPicker } from "./components/SlotPicker";
 import { CourseDetail } from "./components/CourseDetail";
+import { CampusMap } from "./components/CampusMap";
+import { DuskHome, type DuskMapEdit, type DuskPage, type ScheduleMode } from "./components/DuskHome";
 import { Credits } from "./components/Credits";
 import { Setup } from "./components/Setup";
-import { categoryOf, loadCommon, loadDept, loadIndex, loadRequirements } from "./lib/data";
+import { categoryOf, loadCommon, loadDept, loadIndex, loadRequirements, roomOf } from "./lib/data";
+import { funabashiBuilding, funabashiPlace, type CampusPlace } from "./lib/campus";
+import type { CampusTrip } from "./lib/dusk";
+import { duskBackground, type DuskBackground } from "./lib/dusk-backgrounds";
 import { eligibleFor, homeCampusOf, type Eligible } from "./lib/eligibility";
 import { normName, progress, reqIndex } from "./lib/credits";
 import { alternativesFor, resolveOptions, slotText, type ResolveOption } from "./lib/resolve";
@@ -41,7 +46,7 @@ import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isU
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
-type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "plan" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string };
+type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "plan" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string } | { kind: "campus"; destination?: number; place?: CampusPlace; trip?: CampusTrip; fromDock?: boolean };
 
 export function App() {
   const [st, setSt] = usePersistentState();
@@ -53,6 +58,9 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [stack, setStack] = useState<Panel[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [duskMode, setDuskMode] = useState<ScheduleMode>("today");
+  const [duskPage, setDuskPage] = useState<DuskPage>("schedule");
+  const [duskEdit, setDuskEdit] = useState<DuskMapEdit | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const install = useInstall();
 
@@ -76,9 +84,10 @@ export function App() {
   }, []);
 
   const [photo, setPhoto] = useState<string | null>(loadPhoto);
-  useTheme(st.theme, photo, st.photoDim);
+  useTheme(st.theme, photo, st.photoDim, st.duskBackground);
   // 原神テーマの背景・キャラ（端末の IndexedDB）と小さな設定
   const genshin = st.theme === "genshin";
+  const dusk = st.theme === "dusk";
   const [assets, setAssets] = useState<Asset[]>([]);
   const [gp, setGpState] = useState<GenshinPrefs>(loadPrefs);
   const setGp = (p: GenshinPrefs) => (savePrefs(p), setGpState(p));
@@ -201,7 +210,7 @@ export function App() {
   // 成績（端末内のみ）。合格済みの科目は「取得予定」から外し、区分別の修得単位に足す
   const gs = useMemo(() => summarize(st.grades, req), [st.grades, req]);
   // 今学期（表示中の学年・学期）の科目と、科目ごとの目標評価から出す予測 GPA
-  const termCourses = selected.filter((c) => inTerm(c, view));
+  const termCourses = useMemo(() => selected.filter((c) => inTerm(c, view)), [selected, view]);
   const targetOf = (c: Course): Letter | null => st.targets[gradeKey(c.name)] ?? null;
   const setTarget = (c: Course, g: Letter | null) =>
     setSt((s) => {
@@ -307,6 +316,8 @@ export function App() {
   // スマホの戻る = アプリの中の 1 つ前へ。ホームでは 2 回で終了
   useBackButton(stack.length, pop, () => say(t("もう一度戻ると終了します")));
   const top = stack[stack.length - 1];
+  const schedulePage = !dusk || duskPage === "schedule";
+  const showGrid = !dusk || (schedulePage && duskMode === "week");
 
   // ---------------------------------------------------------------- render
 
@@ -358,7 +369,7 @@ export function App() {
   );
 
   return (
-    <div class="app">
+    <div class={dusk ? "app dusk-app" : "app"}>
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true" />
@@ -366,11 +377,13 @@ export function App() {
           <span class="eyebrow" aria-hidden="true">CST · NIHON UNIV.</span>
         </div>
         <div class="titlerow">
-          <h1 class="title">{t("時間割")}</h1>
+          <h1 class="title">{t(schedulePage ? "時間割" : duskPage === "quests" ? "任務" : "成績と GPA")}</h1>
           <div class="title-tools">
-            <span class="term num">
+            {dusk ? <button class="dusk-plan" aria-haspopup="dialog" onClick={() => push({ kind: "plan" })}>
+              {index?.year ?? "—"} {tv(view)} · {t("{n}年", { n: viewGrade })}<ChevronRight size={12} aria-hidden="true" />
+            </button> : <span class="term num">
               {index?.year ?? "—"}<span class="title-term"> · {tv(view)}</span>
-            </span>
+            </span>}
             <button class="icon-btn sm title-menu" aria-label={t("その他")} onClick={() => push({ kind: "menu" })}>
               <MoreHorizontal size={18} />
             </button>
@@ -390,7 +403,23 @@ export function App() {
         </div>
       </header>
 
-      <div class="years-row">
+      {dusk && <DuskHome
+        courses={termCourses}
+        times={times}
+        marks={st.marks}
+        activePlan={viewGrade === nowGrade}
+        mode={duskMode}
+        page={duskPage}
+        edit={duskEdit}
+        onMode={setDuskMode}
+        onMap={(trip) => push({ kind: "campus", trip: trip ?? undefined, fromDock: true })}
+        onCourse={(lesson, day) => push({ kind: "detail", id: lesson.course.id, focus: { day, period: lesson.firstPeriod } })}
+        onPage={(page) => { close(); setDuskPage(page); window.scrollTo(0, 0); }}
+      />}
+      {dusk && duskPage !== "schedule" && <section class="dusk-page">{renderPanel({ kind: duskPage })}</section>}
+
+      {schedulePage && <>
+      {!dusk && <div class="years-row">
         <button class="chip-btn plan-chip" aria-haspopup="dialog" onClick={() => push({ kind: "plan" })}>
           <b>{t("{n}年", { n: viewGrade })} · {tv(view)}</b>
           <ChevronRight size={12} class="chev" />
@@ -404,20 +433,20 @@ export function App() {
           }}
         />
         <GpaStrip pred={pred} gem={genshin} onOpen={() => push({ kind: "goal" })} />
-      </div>
+      </div>}
       {viewGrade > nowGrade && (
         <p class="plan-note">
           {t("{g}年の計画は {y} 年度の開講表で組んでいます。実際の年度には曜日・時限・担当が変わることがあります。単位は卒業要件の集計に入ります。", { g: viewGrade, y: index?.year ?? "" })}
         </p>
       )}
 
-      {dept && !satUsed && (
+      {showGrid && dept && !satUsed && (
         <button class="sat-btn" onClick={() => setSt((s) => ({ ...s, showSat: !s.showSat }))}>
           {st.showSat ? t("土曜日をたたむ") : t("土曜日も表示")}
         </button>
       )}
 
-      <QuestStrip quests={quests} today={today} syncing={syncing} onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))} onAll={() => setStack([{ kind: "quests" }])} />
+      {!dusk && <QuestStrip quests={quests} today={today} syncing={syncing} onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))} onAll={() => setStack([{ kind: "quests" }])} />}
 
       <div class="deco-scope" aria-hidden="true">
         <div class="readout num">
@@ -428,8 +457,8 @@ export function App() {
         </div>
       </div>
 
-      {dept && <ScopeTrace days={days} cells={cells} />}
-      {dept ? (
+      {showGrid && dept && <ScopeTrace days={days} cells={cells} />}
+      {showGrid && (dept ? (
         <Grid
           days={days}
           periods={maxPeriod}
@@ -454,7 +483,7 @@ export function App() {
         />
       ) : (
         <GridSkeleton days={days} periods={6} />
-      )}
+      ))}
 
       {floating.length > 0 && (
         <div class="floating">
@@ -527,7 +556,7 @@ export function App() {
         </button>
       )}
 
-      {dept && selected.length === 0 && <p class="muted" style={{ textAlign: "center", marginTop: 20 }}>{t("マスをタップすると、その時間に開講される科目が表示されます。")}</p>}
+      {showGrid && dept && selected.length === 0 && <p class="muted" style={{ textAlign: "center", marginTop: 20 }}>{t("マスをタップすると、その時間に開講される科目が表示されます。")}</p>}
 
       <footer class="foot">
         {t("非公式ツールです。実際の履修登録は大学のシステムで行ってください。データ出典：")}
@@ -560,7 +589,8 @@ export function App() {
           <b class="num">1 : 1</b>
         </div>
       </div>
-      <CreditBar planned={plannedYear} earned={earnedTotal} total={req?.totalCredits ?? null} onOpen={() => push({ kind: "credits" })} />
+      {!dusk && <CreditBar planned={plannedYear} earned={earnedTotal} total={req?.totalCredits ?? null} onOpen={() => push({ kind: "credits" })} />}
+      </>}
 
       <input
         ref={fileRef}
@@ -582,7 +612,7 @@ export function App() {
         }}
       />
 
-      {genshin && gp.corner && charas.length > 0 && <CornerCharas charas={charas} />}
+      {genshin && gp.corner && charas.length > 0 && <CornerCharas charas={charas} pos={gp.pos} onPos={(p) => setGp({ ...gp, pos: p })} />}
       {wishCourse && (
         <WishIntro
           name={wishCourse.name}
@@ -592,7 +622,7 @@ export function App() {
       )}
 
       <Sheet open={!!top} onClose={close} onBack={stack.length > 1 ? pop : undefined} {...sheetProps()}>
-        {renderPanel()}
+        {renderPanel(top)}
       </Sheet>
 
       <div class={`toast ${toast ? "show" : ""} ${toast?.undo ? "has-act" : ""}`} role="status" aria-live="polite">
@@ -707,6 +737,8 @@ export function App() {
         return { eyebrow: "CREDITS", title: t("単位と卒業要件"), sub: `${deptName} · ${t("{y}年度入学", { y: profile?.entryYear ?? "" })}` };
       case "menu":
         return { title: t("その他") };
+      case "campus":
+        return { title: t("船橋キャンパスマップ") };
       case "grades":
         return { eyebrow: "GRADES · GPA", title: t("成績と GPA"), sub: t("修得した科目に評価を付けると、GPA と単位を計算します") };
       case "install":
@@ -740,7 +772,7 @@ export function App() {
     }
   }
 
-  function renderPanel() {
+  function renderPanel(top: Panel | undefined) {
     if (!top) return null;
     switch (top.kind) {
       case "slot":
@@ -803,6 +835,7 @@ export function App() {
             />
           );
         const fc = top.focus;
+        const hall = funabashiBuilding(c.campus, roomOf(c));
         const ch = genshin ? charaFor(gradeKey(c.name), charas, gp) : null;
         const chara = ch
           ? {
@@ -813,7 +846,12 @@ export function App() {
               },
             }
           : null;
-        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} emph={emphOf(c)} onEmph={(e) => setEmph(c, e)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
+        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} emph={emphOf(c)} onEmph={(e) => setEmph(c, e)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} onCampusMap={hall ? () => push({ kind: "campus", destination: hall, place: funabashiPlace(c.campus, roomOf(c)) ?? undefined }) : undefined} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
+      }
+      case "campus": {
+        const key = top.trip?.key ?? "";
+        const initial = top.trip ?? (top.fromDock && duskEdit?.key === key ? duskEdit.plan : top.place ? { from: null, to: top.place } : undefined);
+        return <CampusMap key={`${key}:${top.destination ?? 0}`} destination={top.destination} initial={initial} dusk={dusk} trip={top.trip} onPlanChange={top.fromDock ? (plan) => setDuskEdit({ key, plan }) : undefined} />;
       }
       case "credits":
         return (
@@ -832,6 +870,11 @@ export function App() {
         );
       case "grades":
         return (
+          <>
+          {dusk && <div class="dusk-grade-links">
+            <button class="btn ghost" onClick={() => push({ kind: "goal" })}>{t("目標評価と予測 GPA")}</button>
+            <button class="btn ghost" onClick={() => push({ kind: "credits" })}>{t("単位と卒業要件")}</button>
+          </div>}
           <GradesPanel
             req={req}
             grades={st.grades}
@@ -853,6 +896,7 @@ export function App() {
               say(t("成績を消しました"), { undo: () => setSt((s) => ({ ...s, grades: before })) });
             }}
           />
+          </>
         );
       case "install":
         return <InstallPanel ios={install.ios} />;
@@ -989,7 +1033,7 @@ export function App() {
                     setAssets(await allAssets(next.hidden));
                   }}
                 />
-              ) : null
+              ) : dusk ? <DuskBackgroundPicker value={st.duskBackground} onChange={(background) => setSt((s) => ({ ...s, duskBackground: background }))} /> : null
             }
           />
         );
@@ -1072,6 +1116,7 @@ export function App() {
               onClick={() => push({ kind: "quests" })}
             />
             <MenuItem icon={<LayoutList size={18} />} title={t("今学期の科目一覧")} sub={t("区分別・曜日時限・キャンパス付き")} onClick={() => push({ kind: "catalog" })} />
+            <MenuItem icon={<MapPin size={18} />} title={t("船橋キャンパスマップ")} sub={t("1〜14号館の間の徒歩ルート")} onClick={() => push({ kind: "campus" })} />
             <MenuItem icon={<ClipboardList size={18} />} title={t("履修届確認表から取り込む")} sub={t("学校で登録した科目を貼り付けて一括で時間割に")} onClick={() => push({ kind: "import", codes: null })} />
             <MenuItem icon={<ImagePlus size={18} />} title={t("他のアプリの時間割を写真から取り込む")} sub={t("スクリーンショットを端末の中で読み取り、学年を選んで並べる")} onClick={() => push({ kind: "shot" })} />
             <MenuItem icon={<Target size={18} />} title={t("目標評価と予測 GPA")} sub={pred.gpa != null ? t("予測 GPA {g} · 目標を決めた {n}/{m}科目", { g: pred.gpa.toFixed(2), n: pred.set, m: pred.total }) : t("科目ごとに S・A・B・C を決めると予測 GPA が出ます")} onClick={() => push({ kind: "goal" })} />
@@ -1122,17 +1167,23 @@ const THEME_LABEL: Record<Theme, string> = {
   scope: k("オシロスコープ"),
   photo: k("写真"),
   genshin: k("原神"),
+  dusk: k("GTA 6 風"),
 };
-const THEME_COLOR: Record<string, string> = { light: "#f8f6f1", dark: "#151412", sepia: "#f3ecdc", blueprint: "#0d2b4e", scope: "#050d09", photo: "#0b0d12", genshin: "#9fd0f0" };
+const THEME_COLOR: Record<string, string> = { light: "#f8f6f1", dark: "#151412", sepia: "#f3ecdc", blueprint: "#0d2b4e", scope: "#050d09", photo: "#0b0d12", genshin: "#9fd0f0", dusk: "#131420" };
 
 /** Resolve the theme (following the OS for "system") and put it on <html data-theme>. */
-function useTheme(theme: Theme, photo: string | null, dim: number) {
+function useTheme(theme: Theme, photo: string | null, dim: number, background: DuskBackground) {
   useEffect(() => {
     const st = document.documentElement.style;
     if (theme === "photo" && photo) st.setProperty("--photo", `url("${photo}")`);
     else st.removeProperty("--photo");
     st.setProperty("--photo-dim", String(dim));
   }, [theme, photo, dim]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dusk") root.style.setProperty("--dusk-wallpaper", `url("${duskBackground(background).image}")`);
+    else root.style.removeProperty("--dusk-wallpaper");
+  }, [theme, background]);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
