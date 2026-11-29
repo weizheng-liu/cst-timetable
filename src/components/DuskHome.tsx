@@ -65,7 +65,6 @@ export function DuskHome({ courses, times, marks, activePlan, mode, page, edit, 
         <section aria-label={t("今日の授業")} class="dusk-daily">
           {focus ? (
             <div class="dusk-hero">
-              <div class="dusk-sky" aria-hidden="true"><i /><b /></div>
               <span class="dusk-lesson-state">{t(current ? "授業中" : "次の授業")}</span>
               <button type="button" class="dusk-course-title" onClick={() => onCourse(focus, day)}>{focus.course.name}</button>
               <p class="dusk-countdown" role="timer"><span>{t(current ? "終了まで" : "開始まで")}</span> <strong class="num">{remaining((current ? focus.endsAt : focus.startsAt) - now)}</strong></p>

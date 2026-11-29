@@ -22,7 +22,7 @@ import { entriesFromHash, type Entry } from "./lib/importer";
 import { setNote, tokyoToday, tokyoWeekday, toggleMark, upcoming, type Alert } from "./lib/alerts";
 import { gradeKey, groupTag, mergeEarned, summarize } from "./lib/grades";
 import { planRequired } from "./lib/autoplan";
-import { PeriodEditor, ThemePicker } from "./components/Settings";
+import { DuskBackgroundPicker, PeriodEditor, ThemePicker } from "./components/Settings";
 import { Grid, GridSkeleton, ScopeTrace } from "./components/Grid";
 import { Sheet } from "./components/Sheet";
 import { SlotPicker } from "./components/SlotPicker";
@@ -34,6 +34,7 @@ import { Setup } from "./components/Setup";
 import { categoryOf, loadCommon, loadDept, loadIndex, loadRequirements, roomOf } from "./lib/data";
 import { funabashiBuilding, funabashiPlace, type CampusPlace } from "./lib/campus";
 import type { CampusTrip } from "./lib/dusk";
+import { duskBackground, type DuskBackground } from "./lib/dusk-backgrounds";
 import { eligibleFor, homeCampusOf, type Eligible } from "./lib/eligibility";
 import { normName, progress, reqIndex } from "./lib/credits";
 import { alternativesFor, resolveOptions, slotText, type ResolveOption } from "./lib/resolve";
@@ -83,7 +84,7 @@ export function App() {
   }, []);
 
   const [photo, setPhoto] = useState<string | null>(loadPhoto);
-  useTheme(st.theme, photo, st.photoDim);
+  useTheme(st.theme, photo, st.photoDim, st.duskBackground);
   // 原神テーマの背景・キャラ（端末の IndexedDB）と小さな設定
   const genshin = st.theme === "genshin";
   const dusk = st.theme === "dusk";
@@ -1032,7 +1033,7 @@ export function App() {
                     setAssets(await allAssets(next.hidden));
                   }}
                 />
-              ) : null
+              ) : dusk ? <DuskBackgroundPicker value={st.duskBackground} onChange={(background) => setSt((s) => ({ ...s, duskBackground: background }))} /> : null
             }
           />
         );
@@ -1166,18 +1167,23 @@ const THEME_LABEL: Record<Theme, string> = {
   scope: k("オシロスコープ"),
   photo: k("写真"),
   genshin: k("原神"),
-  dusk: k("GTA 6 風・夕暮れ"),
+  dusk: k("GTA 6 風"),
 };
 const THEME_COLOR: Record<string, string> = { light: "#f8f6f1", dark: "#151412", sepia: "#f3ecdc", blueprint: "#0d2b4e", scope: "#050d09", photo: "#0b0d12", genshin: "#9fd0f0", dusk: "#131420" };
 
 /** Resolve the theme (following the OS for "system") and put it on <html data-theme>. */
-function useTheme(theme: Theme, photo: string | null, dim: number) {
+function useTheme(theme: Theme, photo: string | null, dim: number, background: DuskBackground) {
   useEffect(() => {
     const st = document.documentElement.style;
     if (theme === "photo" && photo) st.setProperty("--photo", `url("${photo}")`);
     else st.removeProperty("--photo");
     st.setProperty("--photo-dim", String(dim));
   }, [theme, photo, dim]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dusk") root.style.setProperty("--dusk-wallpaper", `url("${duskBackground(background).image}")`);
+    else root.style.removeProperty("--dusk-wallpaper");
+  }, [theme, background]);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
