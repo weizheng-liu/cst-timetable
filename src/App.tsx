@@ -410,10 +410,8 @@ export function App() {
   );
   const reminders = <QuestStrip
     quests={quests}
-    today={today}
     syncing={syncing}
     lore={genshin}
-    onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))}
     onAll={() => {
       if (dusk) { setDuskPage("quests"); window.scrollTo(0, 0); }
       else setStack([{ kind: "quests" }]);
@@ -422,38 +420,35 @@ export function App() {
 
   return (
     <div class={dusk ? "app dusk-app" : "app"}>
-      <header class="topbar">
+      <header class={genshin && gp.corner && charas.length > 0 ? "topbar has-corner" : "topbar"}>
         <div class="brand">
           <span class="brand-mark" aria-hidden="true" />
-          <span class="brand-ja">{t("日大理工 履修アシスタント")}</span>
-          <span class="eyebrow" aria-hidden="true">CST · NIHON UNIV.</span>
-        </div>
-        <div class="titlerow">
           <h1 class="title">{t(schedulePage ? "時間割" : duskPage === "quests" ? "任務" : "成績と GPA")}</h1>
-          <div class="title-tools">
-            {dusk ? <button class="dusk-plan" aria-haspopup="dialog" onClick={() => push({ kind: "plan" })}>
-              {index?.year ?? "—"} {tv(view)} · {t("{n}年", { n: viewGrade })}<ChevronRight size={12} aria-hidden="true" />
-            </button> : <span class="term num">
-              {index?.year ?? "—"}<span class="title-term"> · {tv(view)}</span>
-            </span>}
-            <button class="icon-btn sm title-menu" aria-label={t("その他")} onClick={() => push({ kind: "menu" })}>
-              <MoreHorizontal size={18} />
-            </button>
-          </div>
-        </div>
-        <div class="selects">
-          <button class="chip-btn" onClick={() => push({ kind: "profile" })} aria-label={t("在籍学年：{n}年（変更）", { n: profile?.grade ?? "-" })}>
-            <small>{t("在籍")}</small>
-            <b>{t("{n}年", { n: profile?.grade ?? "-" })}</b>
-            <ChevronRight size={12} class="chev" />
-          </button>
-          <Seg {...termPicker} />
-          <span class="sel-gap" />
-          <button class="icon-btn sm" aria-label={t("その他")} onClick={() => push({ kind: "menu" })}>
+          <span class="brand-ja">{t("日大理工 履修アシスタント")}</span>
+          <button type="button" class="icon-btn title-menu" aria-label={t("その他")} onClick={() => push({ kind: "menu" })}>
             <MoreHorizontal size={18} />
           </button>
         </div>
+        {schedulePage && (
+          <div class="schedule-toolbar">
+            <button type="button" class="chip-btn plan-chip" aria-haspopup="dialog" aria-label={t("時間割の設定")} onClick={() => push({ kind: "plan" })}>
+              <b>{t("{n}年", { n: viewGrade })} · {tv(view)}</b>
+              <ChevronRight size={12} class="chev" aria-hidden="true" />
+            </button>
+            <button type="button" class="chip-btn credit-chip" aria-haspopup="dialog" aria-label={t("単位と卒業要件を開く")} aria-describedby="credit-total" onClick={() => push({ kind: "credits" })}>
+              <span>{t("単位")}</span>
+              <b class="num" id="credit-total">{earnedTotal + (pr?.plannedTotal ?? plannedYear)}{req?.totalCredits ? ` / ${req.totalCredits}` : ""}</b>
+            </button>
+            {!dusk && <GpaStrip pred={pred} gem={genshin} onOpen={() => push({ kind: "goal" })} />}
+          </div>
+        )}
       </header>
+
+      {schedulePage && viewGrade > nowGrade && (
+        <p class="plan-note">
+          {t("{g}年の計画は {y} 年度の開講表で組んでいます。実際の年度には曜日・時限・担当が変わることがあります。単位は卒業要件の集計に入ります。", { g: viewGrade, y: index?.year ?? "" })}
+        </p>
+      )}
 
       {dusk && <DuskHome
         courses={termCourses}
@@ -471,27 +466,6 @@ export function App() {
       {dusk && duskPage !== "schedule" && <section class="dusk-page">{renderPanel({ kind: duskPage })}</section>}
 
       {schedulePage && <>
-      {!dusk && <div class="years-row">
-        <button class="chip-btn plan-chip" aria-haspopup="dialog" onClick={() => push({ kind: "plan" })}>
-          <b>{t("{n}年", { n: viewGrade })} · {tv(view)}</b>
-          <ChevronRight size={12} class="chev" />
-        </button>
-        <Seg
-          {...yearPicker}
-          size="xs"
-          onChange={(g) => {
-            yearPicker.onChange(g);
-            close();
-          }}
-        />
-        <GpaStrip pred={pred} gem={genshin} onOpen={() => push({ kind: "goal" })} />
-      </div>}
-      {viewGrade > nowGrade && (
-        <p class="plan-note">
-          {t("{g}年の計画は {y} 年度の開講表で組んでいます。実際の年度には曜日・時限・担当が変わることがあります。単位は卒業要件の集計に入ります。", { g: viewGrade, y: index?.year ?? "" })}
-        </p>
-      )}
-
       {showGrid && dept && (!satUsed || hasHiddenPeriods) && (
         <div class="schedule-controls">
           {hasHiddenPeriods && <button type="button" aria-expanded={showAllPeriods} onClick={() => setShowAllPeriods((show) => !show)}>
@@ -648,7 +622,6 @@ export function App() {
           <b class="num">1 : 1</b>
         </div>
       </div>
-      {!dusk && <CreditBar planned={plannedYear} earned={earnedTotal} total={req?.totalCredits ?? null} onOpen={() => push({ kind: "credits" })} />}
       </>}
 
       <input
@@ -1264,22 +1237,9 @@ function useTheme(theme: Theme, photo: string | null, dim: number, background: D
 function GpaStrip({ pred, onOpen, gem }: { pred: ReturnType<typeof predictGpa>; onOpen: () => void; gem?: boolean }) {
   return (
     <button class={`gpa-chip ${pred.gpa != null ? "has" : ""}`} onClick={onOpen} aria-label={pred.gpa != null ? t("予測 GPA {g}（目標を決めた {n}/{m}科目）。目標の一覧を開く", { g: pred.gpa.toFixed(2), n: pred.set, m: pred.total }) : t("目標評価を決める")}>
-      {pred.gpa != null ? (
-        <>
-          {gem && <Primogem size={15} />}
-          <small>{t("予測 GPA")}</small>
-          <b class="num">{pred.gpa.toFixed(2)}</b>
-          <span class="gpa-sub num">
-            {pred.set}/{pred.total}
-          </span>
-        </>
-      ) : (
-        <>
-          <Target size={13} />
-          <span>{t("目標を決める")}</span>
-        </>
-      )}
-      <ChevronRight size={12} class="chev" />
+      {gem && <Primogem size={13} />}
+      <small>GPA</small>
+      {pred.gpa != null && <b class="num">{pred.gpa.toFixed(2)}</b>}
     </button>
   );
 }
@@ -1312,28 +1272,3 @@ function groupConflicts(cs: { day: number; period: number; courses: Course[] }[]
 
 type Toast = { msg: string; undo?: () => void; moved?: string };
 const EN_DAY = ["MON", "TUE", "WED", "THU", "FRI", "SAT"];
-
-function CreditBar({ planned, earned, total, onOpen }: { planned: number; earned: number; total: number | null; onOpen: () => void }) {
-  const T = total ?? 0;
-  const left = T ? Math.max(0, T - earned - planned) : 0;
-  const pct = (v: number) => (T ? Math.min(100, (v / T) * 100) : 0);
-  const e = pct(earned);
-  const p = Math.min(100 - e, pct(planned));
-  return (
-    <footer class="creditbar">
-      <button class="creditbar-in" onClick={onOpen} aria-label={t("単位と卒業要件を開く")} aria-describedby="credit-summary">
-        <span class="cb-line" id="credit-summary">
-          <span>{t("取得予定")} <b class="num is-plan">{planned}</b>{!T && ` ${t("単位")}`}</span>
-          {!!T && <span>{t("卒業まで残り")} <b class="num">{left}</b> {t("単位")}</span>}
-        </span>
-        <span class="cb-more" aria-hidden="true">{t("詳細")}</span>
-        {T > 0 && (
-          <span class="credit-track" aria-hidden="true">
-            <i class="credit-earned" style={{ width: `${e}%` }} />
-            <i class="credit-planned" style={{ width: `${p}%` }} />
-          </span>
-        )}
-      </button>
-    </footer>
-  );
-}
