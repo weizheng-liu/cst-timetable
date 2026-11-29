@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { classifyCanvas, inWindow, matchCourse, weekEnd, weekOf } from "./quests";
-import { fromPlanner, nextLink } from "./canvas";
+import { detailPath, emptyCanvas, fetchDetail, fromPlanner, loadCanvas, nextLink, saveCanvas, CanvasError } from "./canvas";
 import type { Course } from "./types";
 
 describe("任務", () => {
@@ -9,11 +9,13 @@ describe("任務", () => {
     expect(weekEnd("2026-11-30")).toBe("2026-12-06");
     expect(weekEnd("2026-11-30", 2)).toBe("2026-12-20");
   });
-  it("試験は再来週まで、ほかは来週まで", () => {
+  it("試験は 14 日前、課題は締切の 7 日前から表示する", () => {
     const today = "2026-11-30"; // 月
-    expect(inWindow({ kind: "exam", date: "2026-12-20" }, today)).toBe(true);
-    expect(inWindow({ kind: "commission", date: "2026-12-20" }, today)).toBe(false);
-    expect(inWindow({ kind: "commission", date: "2026-12-13" }, today)).toBe(true);
+    expect(inWindow({ kind: "exam", date: "2026-12-14" }, today)).toBe(true);
+    expect(inWindow({ kind: "exam", date: "2026-12-15" }, today)).toBe(false);
+    expect(inWindow({ kind: "commission", date: "2026-12-07" }, today)).toBe(true);
+    expect(inWindow({ kind: "commission", date: "2026-12-08" }, today)).toBe(false);
+    expect(inWindow({ kind: "commission", date: "2026-12-08", alertKind: "note" }, today)).toBe(true);
     expect(inWindow({ kind: "world", date: "2026-11-29" }, today)).toBe(false);
     expect(weekOf("2026-12-08", today)).toBe(1);
   });
@@ -23,6 +25,44 @@ describe("任務", () => {
     expect(classifyCanvas("announcement", "次回はZoomで実施")).toBe("world");
     expect(classifyCanvas("announcement", "教室変更のお知らせ")).toBe("legend");
     expect(classifyCanvas("assignment", "第5回 演習レポート")).toBe("commission");
+    expect(classifyCanvas("assignment", "期末レポートの締切")).toBe("commission");
+    expect(classifyCanvas("assignment", "Final Report")).toBe("commission");
+    expect(classifyCanvas("announcement", "中間テストのお知らせ")).toBe("legend");
+  });
+  it("電子物性工学の第 9 回は締切を出し、第 10 回の公開時刻は出さない", () => {
+    const course = { course_id: 12, context_name: "電子物性工学" };
+    const unlock = "2026-11-30T03:30:00Z";
+    const next = {
+      ...course,
+      plannable_type: "assignment",
+      plannable_id: 10,
+      plannable_date: unlock,
+      plannable: { title: "第10回_自宅中間テスト", due_at: null, unlock_at: unlock, todo_date: unlock, start_at: unlock },
+    };
+    expect(fromPlanner({ ...next, plannable_id: 9, plannable: { title: "第9回_自宅中間テスト", due_at: "2026-11-29T14:59:00Z" } })).toMatchObject({ kind: "exam", date: "2026-11-29", time: "23:59" });
+    expect(fromPlanner(next)).toBeNull();
+    expect(fromPlanner({ ...next, plannable_type: "quiz" })).toBeNull();
+    expect(fromPlanner({ ...next, plannable_type: "calendar_event" })).toBeNull();
+    expect(fromPlanner({ ...next, plannable_type: "calendar_event", plannable: { title: "第10回_自宅中間テスト 公開開始", start_at: unlock } })).toBeNull();
+    expect(fromPlanner({ ...next, plannable: { ...next.plannable, due_at: "2026-12-06T14:59:00Z" } })).toMatchObject({ kind: "exam", date: "2026-12-06", time: "23:59" });
+  });
+  it("日付が確かな試験予定とお知らせは残す", () => {
+    expect(fromPlanner({ plannable_type: "calendar_event", plannable: { title: "期末試験", start_at: "2026-12-02T01:00:00Z" } })).toMatchObject({ kind: "exam", date: "2026-12-02", time: "10:00" });
+    expect(fromPlanner({ plannable_type: "announcement", plannable: { title: "中間テストについて", posted_at: "2026-11-30T00:00:00Z" } })).toMatchObject({ kind: "legend", date: "2026-11-30" });
+  });
+  it("古いキャッシュから公開日を取り除き、再同期できる", () => {
+    const exam = fromPlanner({ plannable_type: "assignment", plannable_id: 10, plannable: { title: "第10回_自宅中間テスト", due_at: "2026-11-30T03:30:00Z" } })!;
+    const notice = fromPlanner({ plannable_type: "announcement", plannable: { title: "中間テストについて", posted_at: "2026-11-30T00:00:00Z" } })!;
+    const old = { ...emptyCanvas(), proxy: "https://proxy.example", token: "test_token", syncedAt: "2026-11-30T01:00:00Z", items: [exam, { ...notice, kind: "exam" }] };
+    let raw = JSON.stringify(old);
+    vi.stubGlobal("localStorage", { getItem: () => raw, setItem: (_key: string, value: string) => { raw = value; } });
+    try {
+      expect(loadCanvas()).toMatchObject({ proxy: old.proxy, token: old.token, items: [notice], syncedAt: null });
+      saveCanvas({ ...loadCanvas(), items: [exam], syncedAt: old.syncedAt });
+      expect(loadCanvas()).toMatchObject({ items: [exam], syncedAt: old.syncedAt });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("planner の 1 件を読む（日本時間に直す・提出済みは完了）", () => {
     const it = fromPlanner({
@@ -51,10 +91,9 @@ describe("任務", () => {
   });
 });
 
-import { detailPath, fromPlanner as fp } from "./canvas";
 describe("Canvas の中身", () => {
   it("planner から course_id と plannable_id を残す", () => {
-    const it0 = fp({ plannable_type: "assignment", plannable_id: 77, course_id: 12, context_name: "x", plannable: { title: "課題1", due_at: "2026-12-04T14:59:00Z", points_possible: 10 } });
+    const it0 = fromPlanner({ plannable_type: "assignment", plannable_id: 77, course_id: 12, context_name: "x", plannable: { title: "課題1", due_at: "2026-12-04T14:59:00Z", points_possible: 10 } });
     expect(it0?.cid).toBe("12");
     expect(it0?.pid).toBe("77");
     expect(it0?.points).toBe(10);
@@ -69,7 +108,6 @@ describe("Canvas の中身", () => {
   });
 });
 
-import { CanvasError, fetchDetail } from "./canvas";
 describe("任務の中身の取得", () => {
   const it1 = { id: "assignment:1", kind: "commission" as const, type: "assignment", title: "x", course: "c", date: "2026-12-01", time: null, url: null, done: false, cid: "1", pid: "1" };
   const cfg = { proxy: "https://p.example", token: "tok" };

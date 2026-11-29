@@ -449,7 +449,8 @@ describe("課題・休講・メモ", () => {
     m = setNote(m, c, c.sessions[1], "  レポート第3回を提出  ");
     m = toggleMark(m, c, c.sessions[0], "cancel");
     const a = upcoming(c, "2026-11-28", m);
-    expect(a.map((x) => `${x.kind}@${x.date}`)).toEqual(["task@2026-12-08", "cancel@2026-12-01", "note@2026-12-08"]);
+    expect(a.map((x) => `${x.kind}@${x.date}`)).toEqual(["cancel@2026-12-01", "note@2026-12-08"]);
+    expect(upcoming(c, "2026-12-01", m).some((x) => x.kind === "task")).toBe(true);
     expect(a.find((x) => x.kind === "note")!.text).toBe("レポート第3回を提出");
     m = setNote(toggleMark(toggleMark(m, c, c.sessions[1], "task"), c, c.sessions[0], "cancel"), c, c.sessions[1], "");
     expect(m).toEqual({});

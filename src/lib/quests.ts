@@ -1,5 +1,5 @@
 import type { Course } from "./types";
-import type { Alert } from "./alerts";
+import { EXAM_REMINDER_DAYS, HOMEWORK_REMINDER_DAYS, type Alert } from "./alerts";
 import { normName } from "./credits";
 
 /**
@@ -37,10 +37,12 @@ export function weekEnd(today: string, weeks = 0): string {
   return addDays(today, 6 - wd + 7 * weeks);
 }
 
-/** 表示する期間：試験は再来週の終わりまで、それ以外は来週の終わりまで */
-export function inWindow(q: Pick<Quest, "kind" | "date">, today: string): boolean {
+/** 試験・課題は今日からの日数で数える。授業やお知らせは週でまとめる。 */
+export function inWindow(q: Pick<Quest, "kind" | "date" | "alertKind">, today: string): boolean {
   if (q.date < today) return false;
-  return q.date <= weekEnd(today, q.kind === "exam" ? 2 : 1);
+  if (q.kind === "exam") return q.date <= addDays(today, EXAM_REMINDER_DAYS);
+  if (q.kind === "commission" && q.alertKind !== "note") return q.date <= addDays(today, HOMEWORK_REMINDER_DAYS);
+  return q.date <= weekEnd(today, 1);
 }
 
 /** 今週・来週・再来週 */
@@ -50,15 +52,17 @@ export function weekOf(date: string, today: string): 0 | 1 | 2 {
   return 2;
 }
 
-const EXAM_RE = /試験|テスト|小テスト|中間|期末|exam|quiz|test|midterm|final/i;
+const EXAM_RE = /試験|テスト|考査|考试|测验|(?:^|[^a-z])(?:exams?|examinations?|quiz|quizzes|tests?)(?![a-z])/i;
 const WORLD_RE = /オンライン|オンデマンド|遠隔|配信|zoom|teams|webex|google ?meet|online|on-demand|ondemand|動画/i;
 const LEGEND_RE = /休講|補講|変更|重要|注意|延期|中止|教室|お知らせ|連絡|締切|〆切|期限/;
 
 /** Canvas の項目の種類から任務の種類を決める */
 export function classifyCanvas(type: string, title: string): QuestKind {
+  if (type === "announcement") return WORLD_RE.test(title) ? "world" : "legend";
   if (type === "quiz" || EXAM_RE.test(title)) return "exam";
+  if (type === "assignment" || type === "discussion_topic") return "commission";
   if (WORLD_RE.test(title)) return "world";
-  if (type === "announcement" || LEGEND_RE.test(title)) return "legend";
+  if (LEGEND_RE.test(title)) return "legend";
   return "commission";
 }
 

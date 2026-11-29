@@ -11,6 +11,8 @@ export type Marks = Record<string, Mark>;
 export const markKey = (id: string, date: string) => `${id}@${date}`;
 export const MARK_KEY_RE = /^[0-9A-Za-z]{1,12}@\d{4}-\d{2}-\d{2}$/;
 export const NOTE_MAX = 200;
+export const EXAM_REMINDER_DAYS = 14;
+export const HOMEWORK_REMINDER_DAYS = 7;
 
 const EXAM_RE = /(期末試験|中間試験|定期試験|期末テスト|中間テスト|確認テスト|小テスト|筆記試験|試験|テスト)/g;
 // 直後がこれなら「その回に試験をする」ではない（解説・返却・対策・範囲の話）
@@ -108,8 +110,9 @@ const addDays = (d: string, n: number) => {
  * これからの目印。試験は 14 日以内のいちばん近い回、オンライン・休講は「次の回」だけ。
  * day を渡すとその曜日の回だけを見る（週 2 回の科目のマス用）。
  */
-export function upcoming(c: Course, today: string, marks: Marks, day?: number, horizon = 14): Alert[] {
-  const until = addDays(today, horizon);
+export function upcoming(c: Course, today: string, marks: Marks, day?: number, all = false): Alert[] {
+  const until = addDays(today, EXAM_REMINDER_DAYS);
+  const taskUntil = addDays(today, HOMEWORK_REMINDER_DAYS);
   const ss = c.sessions
     .filter((s) => s.kind === "regular" && s.date && s.date >= today && (day == null || isoDay(s.date) === day))
     .sort((a, b) => a.date!.localeCompare(b.date!));
@@ -124,8 +127,14 @@ export function upcoming(c: Course, today: string, marks: Marks, day?: number, h
   for (const s of ss) {
     if (s.date! > until) break;
     const f = flagsOf(c, s, marks);
-    if (!exam && f.exam && !f.cancel) (exam = true), out.push({ kind: f.exam, date: s.date!, byUser: f.byUser.exam, course: c });
-    if (!task && f.task) (task = true), out.push({ kind: "task", date: s.date!, byUser: true, course: c });
+    if ((all || !exam) && f.exam && !f.cancel) {
+      exam = true;
+      out.push({ kind: f.exam, date: s.date!, byUser: f.byUser.exam, course: c });
+    }
+    if ((all || !task) && f.task && s.date! <= taskUntil) {
+      task = true;
+      out.push({ kind: "task", date: s.date!, byUser: true, course: c });
+    }
     if (f.note) out.push({ kind: "note", date: s.date!, byUser: true, course: c, text: f.note });
   }
   const order: Alert["kind"][] = ["exam", "quiz", "task", "cancel", "online", "note"];

@@ -8,6 +8,7 @@ import { addDays, classifyCanvas, weekEnd, type QuestKind } from "./quests";
  */
 export const DEFAULT_PROXY = "https://cst-canvas.liuweizheng666.workers.dev";
 const KEY = "cst-timetable:canvas";
+const CACHE_VERSION = 2;
 
 export interface CanvasItem {
   id: string;
@@ -40,12 +41,14 @@ export function loadCanvas(): CanvasConfig {
     if (!raw) return emptyCanvas();
     const x = JSON.parse(raw);
     const base = emptyCanvas();
+    const currentCache = x.cacheVersion === CACHE_VERSION;
+    const items: CanvasItem[] = Array.isArray(x.items) ? x.items.filter(okItem) : [];
     return {
       proxy: typeof x.proxy === "string" && /^https:\/\//.test(x.proxy) ? x.proxy : base.proxy,
       token: typeof x.token === "string" ? x.token.slice(0, 200) : "",
-      items: Array.isArray(x.items) ? x.items.filter(okItem).slice(0, 300) : [],
-      // 中身を開くための id がない古い保存は、次の起動で取り直す
-      syncedAt: typeof x.syncedAt === "string" && !(Array.isArray(x.items) && x.items.some((i: any) => i && !("pid" in i))) ? x.syncedAt : null,
+      // 旧キャッシュの日付だけでは、締切か公開日かを判別できない。お知らせを残し、予定は再同期する。
+      items: (currentCache ? items : items.filter((item) => item.type === "announcement").map((item) => ({ ...item, kind: classifyCanvas(item.type, item.title) }))).slice(0, 300),
+      syncedAt: currentCache && typeof x.syncedAt === "string" ? x.syncedAt : null,
       error: typeof x.error === "string" ? x.error : null,
     };
   } catch {
@@ -55,7 +58,7 @@ export function loadCanvas(): CanvasConfig {
 
 export function saveCanvas(c: CanvasConfig) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(c));
+    localStorage.setItem(KEY, JSON.stringify({ ...c, cacheVersion: CACHE_VERSION }));
   } catch {
     /* 容量オーバー：この表示中だけ有効 */
   }
@@ -73,6 +76,8 @@ export function tokyoParts(isoTime: string): { date: string; time: string } | nu
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
+const AVAILABILITY_EVENT = /公開\s*(?:日時?|時刻|開始)|(?:閲覧|解答|提出)(?:の)?開始|解錠|解放|解锁|\bunlock(?:ed|s)?\b|available from/i;
+
 /** planner/items の 1 件を CanvasItem にする（使えないものは null） */
 export function fromPlanner(x: any, origin = "https://nu.instructure.com"): CanvasItem | null {
   if (!x || typeof x !== "object") return null;
@@ -80,10 +85,16 @@ export function fromPlanner(x: any, origin = "https://nu.instructure.com"): Canv
   if (type === "planner_note" || type === "wiki_page") return null;
   const p = x.plannable ?? {};
   const title = String(p.title ?? p.name ?? "").trim();
-  const when = p.due_at ?? p.todo_date ?? p.start_at ?? x.plannable_date ?? p.posted_at;
-  if (!title || !when) return null;
   const allDay = typeof p.all_day_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.all_day_date);
-  const tp = tokyoParts(String(when));
+  // 課題・小テストの公開日や planner 上の日付を提出期限として流用しない。
+  let when: unknown = p.due_at;
+  if (type === "announcement") when = p.posted_at ?? x.plannable_date;
+  if (type === "calendar_event") {
+    if (AVAILABILITY_EVENT.test(title) || (p.unlock_at && p.unlock_at === p.start_at)) return null;
+    when = p.start_at ?? (allDay ? p.all_day_date : null);
+  }
+  if (!title || typeof when !== "string" || !when) return null;
+  const tp = tokyoParts(when);
   if (!tp) return null;
   const sub = x.submissions;
   const done = !!(x.planner_override?.marked_complete || (sub && typeof sub === "object" && (sub.submitted || sub.excused || sub.graded)));
@@ -94,8 +105,8 @@ export function fromPlanner(x: any, origin = "https://nu.instructure.com"): Canv
     type,
     title: title.slice(0, 160),
     course: String(x.context_name ?? "").slice(0, 120),
-    date: allDay ? p.all_day_date : tp.date,
-    time: allDay ? null : tp.time,
+    date: type === "calendar_event" && allDay ? p.all_day_date : tp.date,
+    time: type === "calendar_event" && allDay ? null : tp.time,
     url,
     done,
     cid: x.course_id != null ? String(x.course_id) : null,
