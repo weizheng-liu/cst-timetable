@@ -50,3 +50,37 @@ describe("任務", () => {
     expect(matchCourse("哲学", cs)).toBeNull();
   });
 });
+
+import { detailPath, fromPlanner as fp } from "./canvas";
+describe("Canvas の中身", () => {
+  it("planner から course_id と plannable_id を残す", () => {
+    const it0 = fp({ plannable_type: "assignment", plannable_id: 77, course_id: 12, context_name: "x", plannable: { title: "課題1", due_at: "2026-12-04T14:59:00Z", points_possible: 10 } });
+    expect(it0?.cid).toBe("12");
+    expect(it0?.pid).toBe("77");
+    expect(it0?.points).toBe(10);
+  });
+  it("種類ごとの API パス", () => {
+    expect(detailPath({ type: "assignment", cid: "12", pid: "77" })).toBe("/api/v1/courses/12/assignments/77");
+    expect(detailPath({ type: "quiz", cid: "12", pid: "5" })).toBe("/api/v1/courses/12/quizzes/5");
+    expect(detailPath({ type: "announcement", cid: "12", pid: "9" })).toBe("/api/v1/courses/12/discussion_topics/9");
+    expect(detailPath({ type: "calendar_event", cid: null, pid: "3" })).toBe("/api/v1/calendar_events/3");
+    expect(detailPath({ type: "assignment", cid: "../x", pid: "1" })).toBeNull();
+    expect(detailPath({ type: "wiki_page", cid: "1", pid: "1" })).toBeNull();
+  });
+});
+
+import { CanvasError, fetchDetail } from "./canvas";
+describe("任務の中身の取得", () => {
+  const it1 = { id: "assignment:1", kind: "commission" as const, type: "assignment", title: "x", course: "c", date: "2026-12-01", time: null, url: null, done: false, cid: "1", pid: "1" };
+  const cfg = { proxy: "https://p.example", token: "tok" };
+  it("古い中継サーバーの 404（上流の印なし）は proxy", async () => {
+    const f = (async () => new Response("path not allowed", { status: 404 })) as unknown as typeof fetch;
+    await expect(fetchDetail(cfg, it1, f)).rejects.toMatchObject({ code: "proxy" });
+  });
+  it("Canvas の 404（上流の印あり）は other", async () => {
+    const f = (async () => new Response("{}", { status: 404, headers: { "X-Upstream-Status": "404" } })) as unknown as typeof fetch;
+    const e = await fetchDetail(cfg, { ...it1, id: "assignment:2" }, f).catch((x) => x);
+    expect(e).toBeInstanceOf(CanvasError);
+    expect(e.code).toBe("other");
+  });
+});

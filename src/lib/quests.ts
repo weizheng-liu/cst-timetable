@@ -22,6 +22,7 @@ export interface Quest {
   done?: boolean;
   source: "canvas" | "syllabus" | "me";
   alertKind?: Alert["kind"]; // シラバス・目印由来のとき、その種類（試験・休講…）
+  canvasId?: string; // Canvas 由来なら CanvasItem.id（中身を開くとき）
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

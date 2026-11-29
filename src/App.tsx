@@ -10,10 +10,10 @@ import { CustomDetail } from "./components/CustomDetail";
 import { ShotImportPanel } from "./components/ShotImportPanel";
 import { TargetsPanel } from "./components/Target";
 import { Seg } from "./components/Seg";
-import { openQuest, QuestPanel, QuestStrip } from "./components/Quests";
+import { openQuest, QuestDetail, QuestPanel, QuestStrip, QUEST_LABEL } from "./components/Quests";
 import { CornerCharas, GenshinTools, Primogem, WishIntro } from "./components/Genshin";
-import { addAsset, charaFor, listAssets, loadPrefs, removeAsset, savePrefs, shrink, type Asset, type GenshinPrefs } from "./lib/assets";
-import { CanvasError, fetchCanvas, isStale, loadCanvas, saveCanvas, type CanvasConfig } from "./lib/canvas";
+import { addAsset, allAssets, charaFor, isBuiltin, loadPrefs, removeAsset, savePrefs, shrink, type Asset, type GenshinPrefs } from "./lib/assets";
+import { CanvasError, clearDetailCache, fetchCanvas, isStale, loadCanvas, saveCanvas, type CanvasConfig } from "./lib/canvas";
 import { inWindow, matchCourse, questByCourse, questFromAlert, sortQuests, type Quest } from "./lib/quests";
 import { cumulativeGpa, focusOf, predictGpa, type Letter } from "./lib/strategy";
 import { useInstall } from "./lib/pwa";
@@ -41,7 +41,7 @@ import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isU
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
-type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" };
+type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string };
 
 export function App() {
   const [st, setSt] = usePersistentState();
@@ -83,8 +83,8 @@ export function App() {
   const [gp, setGpState] = useState<GenshinPrefs>(loadPrefs);
   const setGp = (p: GenshinPrefs) => (savePrefs(p), setGpState(p));
   useEffect(() => {
-    if (genshin) listAssets().then(setAssets);
-  }, [genshin]);
+    if (genshin) allAssets(gp.hidden).then(setAssets);
+  }, [genshin, gp.hidden.join()]);
   const charas = assets.filter((a) => a.kind === "chara");
   const bgData = genshin && gp.bg ? assets.find((a) => a.id === gp.bg)?.data ?? null : null;
   useEffect(() => {
@@ -108,7 +108,10 @@ export function App() {
     setSyncing(true);
     try {
       const items = await fetchCanvas(cfg, tokyoToday());
-      if (canvasGen.current === my) setCanvas({ ...cfg, items, syncedAt: new Date().toISOString(), error: null });
+      if (canvasGen.current === my) {
+        clearDetailCache();
+        setCanvas({ ...cfg, items, syncedAt: new Date().toISOString(), error: null });
+      }
     } catch (e) {
       if (canvasGen.current === my) setCanvas({ ...cfg, error: e instanceof CanvasError ? e.code : "other" });
     } finally {
@@ -252,7 +255,7 @@ export function App() {
     const remote: Quest[] = canvas.token
       ? canvas.items.map((i) => {
           const course = matchCourse(i.course, selected);
-          return { key: `cv:${i.id}`, kind: i.kind, title: i.title, date: i.date, time: i.time, course, courseLabel: i.course, url: i.url, done: i.done, source: "canvas" as const };
+          return { key: `cv:${i.id}`, kind: i.kind, title: i.title, date: i.date, time: i.time, course, courseLabel: i.course, url: i.url, done: i.done, source: "canvas" as const, canvasId: i.id };
         })
       : [];
     return sortQuests([...local, ...remote].filter((q) => inWindow(q, today)));
@@ -383,7 +386,7 @@ export function App() {
         </button>
       )}
 
-      <QuestStrip quests={quests} today={today} syncing={syncing} onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]))} onAll={() => setStack([{ kind: "quests" }])} />
+      <QuestStrip quests={quests} today={today} syncing={syncing} onOpen={(q) => openQuest(q, (c) => setStack([{ kind: "detail", id: c.id }]), (id) => setStack([{ kind: "quest", id }]))} onAll={() => setStack([{ kind: "quests" }])} />
 
       <div class="deco-scope" aria-hidden="true">
         <div class="readout num">
@@ -697,6 +700,10 @@ export function App() {
         return { title: "言語 · 语言", sub: t("科目名・シラバスの本文は日本語のままです") };
       case "quests":
         return { eyebrow: "QUESTS", title: t("任務"), sub: t("試験・重要なお知らせ・オンライン・課題") };
+      case "quest": {
+        const it = canvas.items.find((i) => i.id === top.id);
+        return { eyebrow: `CANVAS · ${t(QUEST_LABEL[it?.kind ?? "commission"])}`, title: it?.title ?? t("任務"), sub: it?.course };
+      }
     }
   }
 
@@ -924,13 +931,15 @@ export function App() {
                         /* 読めない画像・容量オーバーは飛ばす */
                       }
                     }
-                    setAssets(await listAssets());
+                    setAssets(await allAssets(gp.hidden));
                     say(added ? t("{n}枚を追加しました", { n: added }) : t("この画像は読み込めませんでした"));
                   }}
                   onRemove={async (id) => {
-                    await removeAsset(id).catch(() => {});
-                    if (gp.bg === id) setGp({ ...gp, bg: null });
-                    setAssets(await listAssets());
+                    const next = { ...gp, bg: gp.bg === id ? null : gp.bg };
+                    if (isBuiltin(id)) next.hidden = [...gp.hidden, id];
+                    else await removeAsset(id).catch(() => {});
+                    setGp(next);
+                    setAssets(await allAssets(next.hidden));
                   }}
                 />
               ) : null
@@ -951,6 +960,12 @@ export function App() {
             onOpen={(c) => push({ kind: "detail", id: c.id })}
           />
         );
+      case "quest": {
+        const it = canvas.items.find((i) => i.id === top.id);
+        if (!it) return <p class="muted">{t("この任務は見つかりませんでした（同期で消えた可能性があります）。")}</p>;
+        const q = quests.find((x) => x.canvasId === it.id) ?? null;
+        return <QuestDetail item={it} quest={q} today={today} canvas={canvas} onCourse={q?.course ? () => push({ kind: "detail", id: q.course!.id }) : undefined} />;
+      }
       case "quests":
         return (
           <QuestPanel
@@ -963,13 +978,14 @@ export function App() {
             onCanvas={(c) => {
               const next = { ...canvas, ...c, items: c.token ? canvas.items : [], error: null, syncedAt: c.token ? canvas.syncedAt : null };
               canvasGen.current++;
+              clearDetailCache();
               syncingGen.current = -1;
               setSyncing(false);
               setCanvas(next);
               canvasRef.current = next;
               if (c.token) syncCanvas(next);
             }}
-            onOpen={(q) => openQuest(q, (c) => push({ kind: "detail", id: c.id }))}
+            onOpen={(q) => openQuest(q, (c) => push({ kind: "detail", id: c.id }), (id) => push({ kind: "quest", id }))}
           />
         );
       case "lang":

@@ -1336,3 +1336,27 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .sw-genshin i { background: #fffdf7; } .sw-genshin b { background: #e8c56a; transform: rotate(45deg) scale(0.8); }
 :root[data-theme="genshin"] footer.foot { padding-left: 72px; min-height: 80px; color: #fff; text-shadow: 0 1px 3px rgba(20, 40, 70, 0.7); }
 :root[data-theme="genshin"] footer.foot a { color: #fff; }
+
+/* ---- 任務の中身（Canvas の課題・お知らせ） ---- */
+.qd-head { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.qd-kind { font-size: 13px; font-weight: 600; }
+.qd-state { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--fill); color: var(--ink-2); }
+.qd-state.urgent { background: color-mix(in srgb, var(--exam, #e0a100) 18%, transparent); color: var(--ink); }
+.qd-state.done { background: color-mix(in srgb, var(--online, #3a9a5b) 16%, transparent); color: var(--ink); }
+.qd-course { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: inherit; padding: 0; text-align: left; }
+.qd-body { margin-top: 6px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.qd-loading { display: grid; gap: 8px; }
+.qd-loading .skeleton { height: 12px; }
+.qd-loading .skeleton.short { width: 60%; }
+.qd-html { font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+.qd-html > :first-child { margin-top: 0; }
+.qd-html > :last-child { margin-bottom: 0; }
+.qd-html p { margin: 0 0 .7em; }
+.qd-html h1, .qd-html h2, .qd-html h3, .qd-html h4 { font-size: 15px; margin: 1em 0 .4em; }
+.qd-html ul, .qd-html ol { padding-left: 1.4em; margin: 0 0 .7em; }
+.qd-html a { color: var(--accent); text-decoration: underline; }
+.qd-html table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; margin: 0 0 .7em; font-size: 13px; }
+.qd-html td, .qd-html th { border: 1px solid var(--line); padding: 4px 8px; }
+.qd-html pre { white-space: pre-wrap; font-size: 12.5px; }
+:root[data-theme="genshin"] .qd-body { background: rgba(255, 251, 240, .9); border-color: #e3d3a8; }
+a.btn { text-decoration: none; }
