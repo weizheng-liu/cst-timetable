@@ -16,6 +16,10 @@ const ALLOWED_PATHS = [
   /^\/api\/v1\/planner\/items$/,
   /^\/api\/v1\/courses$/,
   /^\/api\/v1\/courses\/\d+\/assignments$/,
+  /^\/api\/v1\/courses\/\d+\/assignments\/\d+$/,
+  /^\/api\/v1\/courses\/\d+\/quizzes\/\d+$/,
+  /^\/api\/v1\/courses\/\d+\/discussion_topics\/\d+$/,
+  /^\/api\/v1\/calendar_events\/\d+$/,
   /^\/api\/v1\/announcements$/,
   /^\/api\/v1\/calendar_events$/,
 ];

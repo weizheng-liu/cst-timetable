@@ -19,6 +19,9 @@ export interface CanvasItem {
   time: string | null; // HH:MM（日本時間。終日なら null）
   url: string | null;
   done: boolean;
+  cid?: string | null; // Canvas のコース id（内容を取りに行くとき）
+  pid?: string | null; // 課題・小テスト・お知らせの id
+  points?: number | null; // 配点
 }
 
 export interface CanvasConfig {
@@ -40,8 +43,9 @@ export function loadCanvas(): CanvasConfig {
     return {
       proxy: typeof x.proxy === "string" && /^https:\/\//.test(x.proxy) ? x.proxy : base.proxy,
       token: typeof x.token === "string" ? x.token.slice(0, 200) : "",
-      syncedAt: typeof x.syncedAt === "string" ? x.syncedAt : null,
       items: Array.isArray(x.items) ? x.items.filter(okItem).slice(0, 300) : [],
+      // 中身を開くための id がない古い保存は、次の起動で取り直す
+      syncedAt: typeof x.syncedAt === "string" && !(Array.isArray(x.items) && x.items.some((i: any) => i && !("pid" in i))) ? x.syncedAt : null,
       error: typeof x.error === "string" ? x.error : null,
     };
   } catch {
@@ -94,7 +98,59 @@ export function fromPlanner(x: any, origin = "https://nu.instructure.com"): Canv
     time: allDay ? null : tp.time,
     url,
     done,
+    cid: x.course_id != null ? String(x.course_id) : null,
+    pid: x.plannable_id != null ? String(x.plannable_id) : p.id != null ? String(p.id) : null,
+    points: typeof p.points_possible === "number" ? p.points_possible : null,
   };
+}
+
+/** 任務の中身（課題の説明・お知らせの本文）を取る API のパス。取れない種類は null */
+export function detailPath(it: Pick<CanvasItem, "type" | "cid" | "pid">): string | null {
+  const id = it.pid && /^\d+$/.test(it.pid) ? it.pid : null;
+  const c = it.cid && /^\d+$/.test(it.cid) ? it.cid : null;
+  if (!id) return null;
+  if (it.type === "calendar_event") return `/api/v1/calendar_events/${id}`;
+  if (!c) return null;
+  if (it.type === "assignment") return `/api/v1/courses/${c}/assignments/${id}`;
+  if (it.type === "quiz") return `/api/v1/courses/${c}/quizzes/${id}`;
+  if (it.type === "discussion_topic" || it.type === "announcement") return `/api/v1/courses/${c}/discussion_topics/${id}`;
+  return null;
+}
+
+export interface CanvasDetail {
+  html: string; // Canvas の本文（未加工の HTML。表示前に sanitize する）
+  points: number | null;
+  submit: string[]; // 提出方法（online_upload など）
+  author: string | null; // お知らせの投稿者
+}
+
+const detailCache = new Map<string, CanvasDetail>();
+
+/** 任務 1 件の中身。取れた分は表示中だけ覚えておく */
+export async function fetchDetail(cfg: Pick<CanvasConfig, "proxy" | "token">, it: CanvasItem, f: typeof fetch = fetch): Promise<CanvasDetail> {
+  const path = detailPath(it);
+  if (!path) throw new CanvasError("other", "no detail");
+  const hit = detailCache.get(it.id);
+  if (hit) return hit;
+  let res: Response;
+  try {
+    res = await f(cfg.proxy.replace(/\/+$/, "") + path, { headers: { Authorization: `Bearer ${cfg.token.trim()}` } });
+  } catch {
+    throw new CanvasError("network", "network");
+  }
+  if (res.status === 401) throw new CanvasError("token", "401");
+  if (res.status === 403 && res.headers.get("X-Upstream-Status") == null) throw new CanvasError("proxy", "403");
+  if (!res.ok) throw new CanvasError("other", String(res.status));
+  const x: any = await res.json().catch(() => null);
+  if (!x || typeof x !== "object") throw new CanvasError("other", "unexpected");
+  const d: CanvasDetail = {
+    html: String(x.description ?? x.message ?? ""),
+    points: typeof x.points_possible === "number" ? x.points_possible : null,
+    submit: Array.isArray(x.submission_types) ? x.submission_types.filter((s: unknown) => typeof s === "string" && s !== "none" && s !== "not_graded") : [],
+    author: typeof x.user_name === "string" ? x.user_name : typeof x.author?.display_name === "string" ? x.author.display_name : null,
+  };
+  detailCache.set(it.id, d);
+  return d;
 }
 
 export class CanvasError extends Error {

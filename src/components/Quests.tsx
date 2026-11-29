@@ -1,7 +1,8 @@
 import { ChevronRight, ExternalLink, KeyRound, RefreshCw } from "lucide-preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { ALERT_LABEL } from "../lib/alerts";
-import { DEFAULT_PROXY, type CanvasConfig } from "../lib/canvas";
+import { CanvasError, DEFAULT_PROXY, detailPath, fetchDetail, type CanvasConfig, type CanvasDetail, type CanvasItem } from "../lib/canvas";
+import { sanitizeHtml } from "../lib/sanitize";
 import { dateLabel, k, t, tv } from "../lib/i18n";
 import { daysUntil, weekOf, type Quest, type QuestKind } from "../lib/quests";
 import type { Course } from "../lib/types";
@@ -225,8 +226,115 @@ function CanvasForm({ canvas, onSave, onCancel }: { canvas: CanvasConfig; onSave
   );
 }
 
-/** 任務をタップしたとき：時間割の科目なら詳細、Canvas だけなら Canvas を開く */
-export function openQuest(q: Quest, openCourse: (c: Course) => void) {
-  if (q.course) openCourse(q.course);
+/** 任務をタップしたとき：Canvas の任務はその中身、シラバス・自分の目印は科目の詳細 */
+export function openQuest(q: Quest, openCourse: (c: Course) => void, openCanvas: (id: string) => void) {
+  if (q.canvasId) openCanvas(q.canvasId);
+  else if (q.course) openCourse(q.course);
   else if (q.url) window.open(q.url, "_blank", "noopener");
+}
+
+const SUBMIT: Record<string, string> = {
+  online_upload: k("ファイル提出"),
+  online_text_entry: k("テキスト入力"),
+  online_url: k("URL 提出"),
+  online_quiz: k("Canvas の小テスト"),
+  on_paper: k("紙で提出"),
+  external_tool: k("外部ツール"),
+  discussion_topic: k("ディスカッション"),
+  media_recording: k("録音・録画"),
+};
+
+/** Canvas の任務 1 件の中身：締切・配点・提出方法と、課題の説明やお知らせの本文 */
+export function QuestDetail({ item, quest, today, canvas, onCourse }: { item: CanvasItem; quest: Quest | null; today: string; canvas: CanvasConfig; onCourse?: () => void }) {
+  const [d, setD] = useState<CanvasDetail | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const can = !!canvas.token && !!detailPath(item);
+  useEffect(() => {
+    setD(null);
+    setErr(null);
+    if (!can) return;
+    let live = true;
+    fetchDetail(canvas, item).then(
+      (x) => live && setD(x),
+      (e) => live && setErr(e instanceof CanvasError ? e.code : "other"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [item.id, can]);
+  const n = daysUntil(item.date, today);
+  const rel = n < 0 ? t("{n} 日前", { n: -n }) : n === 0 ? t("今日") : n === 1 ? t("明日") : t("あと {n} 日", { n });
+  const isPost = item.type === "announcement" || item.type === "discussion_topic";
+  const html = d ? sanitizeHtml(d.html, "https://nu.instructure.com", t("画像")) : "";
+  const points = d?.points ?? item.points ?? null;
+  return (
+    <>
+      <div class={`qd-head q-${item.kind}`}>
+        <QuestMark kind={item.kind} size={18} done={item.done} />
+        <span class="qd-kind">{t(QUEST_LABEL[item.kind])}</span>
+        <span class={`qd-state ${item.done ? "done" : n <= 2 ? "urgent" : ""}`}>{item.done ? t("完了") : isPost ? rel : t("締切 {r}", { r: rel })}</span>
+      </div>
+      <dl class="kv">
+        <dt>{t("科目")}</dt>
+        <dd>
+          {quest?.course && onCourse ? (
+            <button class="qd-course" onClick={onCourse}>
+              {quest.course.name}
+              <ChevronRight size={13} />
+            </button>
+          ) : (
+            item.course || "—"
+          )}
+        </dd>
+        <dt>{isPost ? t("日付") : t("締切")}</dt>
+        <dd class="num">
+          {dateLabel(item.date)}
+          {item.time ? ` ${item.time}` : ""}
+        </dd>
+        {points != null && (
+          <>
+            <dt>{t("配点")}</dt>
+            <dd class="num">{t("{n} 点", { n: points })}</dd>
+          </>
+        )}
+        {d && d.submit.length > 0 && (
+          <>
+            <dt>{t("提出方法")}</dt>
+            <dd>{d.submit.map((x) => (SUBMIT[x] ? t(SUBMIT[x]) : x)).join(" · ")}</dd>
+          </>
+        )}
+        {d?.author && (
+          <>
+            <dt>{t("投稿者")}</dt>
+            <dd>{d.author}</dd>
+          </>
+        )}
+      </dl>
+
+      <section class="qd-body">
+        {!can ? (
+          <p class="muted small">{t("この種類は中身を取得できません。Canvas で開いて確認してください。")}</p>
+        ) : err ? (
+          <p class="muted small">{err === "proxy" ? t("中継サーバーが古いため中身を読めません。Cloudflare で worker.js を最新版に置き換えて Deploy してください。") : t(CANVAS_ERR[err] ?? "内容を読み込めませんでした。")}</p>
+        ) : !d ? (
+          <div class="qd-loading" aria-busy="true">
+            <div class="skeleton" />
+            <div class="skeleton" />
+            <div class="skeleton short" />
+          </div>
+        ) : html ? (
+          <div class="qd-html" dangerouslySetInnerHTML={{ __html: html }} />
+        ) : (
+          <p class="muted small">{t("説明は書かれていません。")}</p>
+        )}
+      </section>
+
+      {item.url && (
+        <a class="btn primary block" href={item.url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>
+          <ExternalLink size={15} />
+          {isPost ? t("Canvas で開く") : t("Canvas で開いて提出")}
+        </a>
+      )}
+    </>
+  );
 }
