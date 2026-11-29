@@ -42,7 +42,7 @@ import { buildIcs } from "./lib/ics";
 import { resolveTimes } from "./lib/periods";
 import { useBackButton } from "./lib/backnav";
 import { LANGS, dayName, k, locale, setLang, t, tv } from "./lib/i18n";
-import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isUnscheduled } from "./lib/schedule";
+import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isUnscheduled, termsOverlap } from "./lib/schedule";
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
@@ -312,6 +312,36 @@ export function App() {
     }
     setSt((s) => ({ ...s, selected: on ? s.selected.filter((x) => x !== c.id) : [...s.selected, c.id], dataYear: index?.year ?? s.dataYear }));
   };
+
+  function pickCatalogSection(course: Course) {
+    const on = st.selected.includes(course.id);
+    const name = normName(course.name);
+    const sameSubject = (c: Course) => normName(c.name) === name && termsOverlap(c.term, course.term);
+    if (!on && !isUnscheduled(course)) {
+      const clash = clashesWith(course, selected.filter((c) => !sameSubject(c) && !isUnscheduled(c)));
+      if (clash.length) say(t("{name} と時間が重なっています", { name: clash[0].name }));
+    }
+    setSt((s) => {
+      const current = s.selected.includes(course.id);
+      const keep = s.selected.filter((id) => {
+        if (current) return id !== course.id;
+        const other = byId.get(id);
+        return !other || !sameSubject(other);
+      });
+      return { ...s, selected: current ? keep : [...keep, course.id], dataYear: index?.year ?? s.dataYear };
+    });
+  }
+
+  function moveCourse(from: Course, to: Course) {
+    const replace = (oldId: string, newId: string) => setSt((s) => {
+      if (!s.selected.includes(oldId) || s.selected.includes(newId)) return s;
+      return { ...s, selected: s.selected.map((id) => id === oldId ? newId : id) };
+    });
+    replace(from.id, to.id);
+    say(t("{name}を{slot}に移しました", { name: from.name, slot: slotText(to.slots) }), {
+      undo: () => replace(to.id, from.id), moved: to.id,
+    });
+  }
 
   const dataReady = !!profile && !!dept && common.length > 0;
   useEffect(() => {
@@ -726,12 +756,11 @@ export function App() {
   }
 
   function applyResolve(o: ResolveOption) {
-    const before = st.selected;
-    const undo = () => setSt((s) => ({ ...s, selected: before }));
     if (o.kind === "move") {
-      setSt((s) => ({ ...s, selected: s.selected.map((id) => (id === o.from.id ? o.to.id : id)) }));
-      say(t("{name}を{slot}に移しました", { name: o.from.name, slot: slotText(o.to.slots) }), { undo, moved: o.to.id });
+      moveCourse(o.from, o.to);
     } else {
+      const before = st.selected;
+      const undo = () => setSt((s) => ({ ...s, selected: before }));
       setSt((s) => ({ ...s, selected: s.selected.filter((id) => id !== o.drop.id) }));
       say(t("{name}を外しました", { name: o.drop.name }), { undo });
     }
@@ -773,7 +802,7 @@ export function App() {
       case "install":
         return { eyebrow: "INSTALL", title: t("ホーム画面に追加"), sub: t("アプリのようにアイコンからすぐ開けます") };
       case "catalog":
-        return { eyebrow: `CATALOG · Y${viewGrade} ${view === "前期" ? "SPRING" : "FALL"}`, title: t("今学期の科目一覧"), sub: t("取れる科目 {n}件 · 時間のボタンで追加", { n: new Set(catalogCourses.map((c) => normName(c.name))).size }) };
+        return { title: t("今学期の科目一覧"), sub: t("取れる科目 {n}件", { n: new Set(catalogCourses.map((c) => normName(c.name))).size }) };
       case "shot":
         return { eyebrow: "IMPORT", title: t("画面写真から取り込む"), sub: t("他の時間割アプリのスクリーンショットを読み取って、学年ごとの計画に並べます") };
       case "import":
@@ -935,9 +964,13 @@ export function App() {
             courses={catalogCourses}
             req={req}
             reqOf={reqOf}
-            selectedIds={new Set(st.selected)}
+            selected={selected}
+            cells={cells}
+            times={times}
+            view={view}
             isPassed={(c) => gs.passed.has(gradeKey(c.name))}
-            onToggle={toggle}
+            onToggle={pickCatalogSection}
+            onMove={moveCourse}
             onOpen={(c) => push({ kind: "detail", id: c.id })}
             homeCampus={homeCampus}
             targetOf={targetOf}
