@@ -27,6 +27,7 @@ export function QuestMark({ kind, size = 16, done, lore }: { kind: QuestKind; si
 }
 
 const sub = (q: Quest) => (q.alertKind ? tv(ALERT_LABEL[q.alertKind]) : t(QUEST_LABEL[q.kind]));
+const titleOf = (q: Quest) => q.title || q.course?.name || sub(q);
 
 function when(q: Quest, today: string) {
   const n = daysUntil(q.date, today);
@@ -37,14 +38,13 @@ function when(q: Quest, today: string) {
 function QuestRow({ q, today, onOpen, lore }: { q: Quest; today: string; onOpen: (q: Quest) => void; lore: boolean }) {
   const w = when(q, today);
   // シラバス由来（本文なし）は科目名を見出しに、種類だけを下に
-  const title = q.title || q.course?.name || sub(q);
   const name = q.title ? q.course?.name ?? q.courseLabel ?? "" : "";
   return (
     <li class={`quest q-${q.kind} ${q.done ? "is-done" : ""} ${w.urgent && !q.done ? "is-urgent" : ""}`}>
       <button class="quest-row" onClick={() => onOpen(q)}>
         <QuestMark kind={q.kind} done={q.done} lore={lore} />
         <span class="quest-main">
-          <b>{title}</b>
+          <b>{titleOf(q)}</b>
           <small>
             {name && <span class="quest-course">{name}</span>}
             <span class="quest-kind">{sub(q)}</span>
@@ -63,31 +63,35 @@ function QuestRow({ q, today, onOpen, lore }: { q: Quest; today: string; onOpen:
   );
 }
 
-export function QuestStrip({ quests, onAll, syncing, lore }: { quests: Quest[]; onAll: () => void; syncing?: boolean; lore: boolean }) {
-  const open = quests.filter((q) => !q.done);
-  if (!open.length && !syncing) return null;
-  const counts = { exam: open.filter((q) => q.kind === "exam").length, commission: open.filter((q) => q.kind === "commission").length };
+export function QuestStrip({ quests, today, onAll, onOpen, syncing, lore }: { quests: Quest[]; today: string; onAll: () => void; onOpen: (q: Quest) => void; syncing?: boolean; lore: boolean }) {
+  const week = quests.filter((q) => !q.done && weekOf(q.date, today) === 0);
   return (
-    <section class="quest-strip" aria-label={t("任務")}>
+    <section class="quest-strip" aria-label={t("今週の任務")}>
       <button type="button" class="quest-head" onClick={onAll}>
-        <b>{t("任務")}</b>
-        <span class="quest-count num">{open.length}</span>
-        {(["exam", "commission"] as const).map((kind) => counts[kind] > 0 && (
-          <span key={kind} class="quest-summary-kind">
-            <QuestMark kind={kind} size={12} lore={lore} />{t(QUEST_LABEL[kind])} <span class="num">{counts[kind]}</span>
-          </span>
-        ))}
-        {syncing && <RefreshCw size={12} class="spin" aria-label={t("同期中")} />}
-        <span class="quest-all">
-          {t("すべて")}
-          <ChevronRight size={12} />
-        </span>
+        <b>{t("今週の任務")}</b>
+        {syncing ? <RefreshCw size={12} class="spin" aria-label={t("同期中")} /> : <ChevronRight size={12} aria-hidden="true" />}
       </button>
+      {week.length ? (
+        <ul class="quest-preview">
+          {week.map((q) => (
+            <li key={q.key}>
+              <button type="button" class="quest-preview-item" onClick={() => onOpen(q)}>
+                <QuestMark kind={q.kind} size={13} lore={lore} />
+                <span class="quest-preview-copy">
+                  <b>{titleOf(q)}</b>
+                  <small><span>{sub(q)}</span> <time dateTime={q.date} class="num">{dateLabel(q.date)}{q.time ? ` ${q.time}` : ""}</time></small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <span class="quest-preview-empty">{t(syncing ? "同期中" : "今週の未完了の任務はありません。")}</span>}
     </section>
   );
 }
 
-const TABS: (QuestKind | "all")[] = ["all", "exam", "legend", "world", "commission"];
+type QuestTab = QuestKind | "week" | "all";
+const TABS: QuestTab[] = ["week", "all", "exam", "legend", "world", "commission"];
 
 interface PanelProps {
   quests: Quest[];
@@ -102,9 +106,10 @@ interface PanelProps {
 
 /** 任務の一覧（原神の任務ログ風）。種類のタブ、今週・来週・再来週に分ける。Canvas の連携もここで */
 export function QuestPanel({ quests, today, canvas, syncing, onSync, onCanvas, onOpen, lore }: PanelProps) {
-  const [tab, setTab] = useState<QuestKind | "all">("all");
+  const [tab, setTab] = useState<QuestTab>("week");
   const [edit, setEdit] = useState(!canvas.token);
-  const shown = quests.filter((q) => tab === "all" || q.kind === tab);
+  const matchesTab = (q: Quest, target: QuestTab) => target === "all" || (target === "week" ? weekOf(q.date, today) === 0 : q.kind === target);
+  const shown = quests.filter((q) => matchesTab(q, tab));
   const open = shown.filter((q) => !q.done);
   const done = shown.filter((q) => q.done);
   const groups = [0, 1, 2].map((w) => ({ w, qs: open.filter((q) => weekOf(q.date, today) === w) })).filter((g) => g.qs.length);
@@ -113,11 +118,12 @@ export function QuestPanel({ quests, today, canvas, syncing, onSync, onCanvas, o
     <>
       <div class="quest-tabs" role="tablist" aria-label={t("任務の種類")}>
         {TABS.map((x) => {
-          const n = (x === "all" ? quests : quests.filter((q) => q.kind === x)).filter((q) => !q.done).length;
+          const n = quests.filter((q) => !q.done && matchesTab(q, x)).length;
+          const kind = x !== "all" && x !== "week" ? x : null;
           return (
-            <button key={x} role="tab" aria-selected={tab === x} class={`quest-tab ${x !== "all" ? `q-${x}` : ""}`} onClick={() => setTab(x)}>
-              {x !== "all" && <QuestMark kind={x} size={12} lore={lore} />}
-              <span>{x === "all" ? t("すべて") : lore ? t(QUEST_LORE[x]) : t(QUEST_LABEL[x])}</span>
+            <button key={x} role="tab" aria-selected={tab === x} class={`quest-tab ${kind ? `q-${kind}` : ""}`} onClick={() => setTab(x)}>
+              {kind && <QuestMark kind={kind} size={12} lore={lore} />}
+              <span>{kind ? t(lore ? QUEST_LORE[kind] : QUEST_LABEL[kind]) : t(x === "week" ? "今週" : "すべて")}</span>
               <small class="num">{n}</small>
             </button>
           );
