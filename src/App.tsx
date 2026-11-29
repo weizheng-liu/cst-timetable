@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AlertTriangle, Award, ClipboardList, Flag, GraduationCap, ImagePlus, Languages, LayoutList, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
+import { AlertTriangle, Award, ClipboardList, Flag, GraduationCap, ImagePlus, Languages, LayoutList, MapPin, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
 import { ConflictResolve } from "./components/ConflictResolve";
 import { GradesPanel } from "./components/Grades";
 import { SearchPanel } from "./components/SearchPanel";
@@ -27,9 +27,11 @@ import { Grid, GridSkeleton, ScopeTrace } from "./components/Grid";
 import { Sheet } from "./components/Sheet";
 import { SlotPicker } from "./components/SlotPicker";
 import { CourseDetail } from "./components/CourseDetail";
+import { CampusMap } from "./components/CampusMap";
 import { Credits } from "./components/Credits";
 import { Setup } from "./components/Setup";
-import { categoryOf, loadCommon, loadDept, loadIndex, loadRequirements } from "./lib/data";
+import { categoryOf, loadCommon, loadDept, loadIndex, loadRequirements, roomOf } from "./lib/data";
+import { funabashiBuilding } from "./lib/campus";
 import { eligibleFor, homeCampusOf, type Eligible } from "./lib/eligibility";
 import { normName, progress, reqIndex } from "./lib/credits";
 import { alternativesFor, resolveOptions, slotText, type ResolveOption } from "./lib/resolve";
@@ -41,7 +43,7 @@ import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isU
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
-type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "plan" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string };
+type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "plan" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string } | { kind: "campus"; destination?: number };
 
 export function App() {
   const [st, setSt] = usePersistentState();
@@ -707,6 +709,8 @@ export function App() {
         return { eyebrow: "CREDITS", title: t("単位と卒業要件"), sub: `${deptName} · ${t("{y}年度入学", { y: profile?.entryYear ?? "" })}` };
       case "menu":
         return { title: t("その他") };
+      case "campus":
+        return { title: t("船橋キャンパスマップ") };
       case "grades":
         return { eyebrow: "GRADES · GPA", title: t("成績と GPA"), sub: t("修得した科目に評価を付けると、GPA と単位を計算します") };
       case "install":
@@ -803,6 +807,7 @@ export function App() {
             />
           );
         const fc = top.focus;
+        const hall = funabashiBuilding(c.campus, roomOf(c));
         const ch = genshin ? charaFor(gradeKey(c.name), charas, gp) : null;
         const chara = ch
           ? {
@@ -813,8 +818,10 @@ export function App() {
               },
             }
           : null;
-        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} emph={emphOf(c)} onEmph={(e) => setEmph(c, e)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
+        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} emph={emphOf(c)} onEmph={(e) => setEmph(c, e)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} onCampusMap={hall ? () => push({ kind: "campus", destination: hall }) : undefined} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
       }
+      case "campus":
+        return <CampusMap key={top.destination ?? 0} destination={top.destination} />;
       case "credits":
         return (
           <Credits
@@ -1072,6 +1079,7 @@ export function App() {
               onClick={() => push({ kind: "quests" })}
             />
             <MenuItem icon={<LayoutList size={18} />} title={t("今学期の科目一覧")} sub={t("区分別・曜日時限・キャンパス付き")} onClick={() => push({ kind: "catalog" })} />
+            <MenuItem icon={<MapPin size={18} />} title={t("船橋キャンパスマップ")} sub={t("1〜14号館の間の徒歩ルート")} onClick={() => push({ kind: "campus" })} />
             <MenuItem icon={<ClipboardList size={18} />} title={t("履修届確認表から取り込む")} sub={t("学校で登録した科目を貼り付けて一括で時間割に")} onClick={() => push({ kind: "import", codes: null })} />
             <MenuItem icon={<ImagePlus size={18} />} title={t("他のアプリの時間割を写真から取り込む")} sub={t("スクリーンショットを端末の中で読み取り、学年を選んで並べる")} onClick={() => push({ kind: "shot" })} />
             <MenuItem icon={<Target size={18} />} title={t("目標評価と予測 GPA")} sub={pred.gpa != null ? t("予測 GPA {g} · 目標を決めた {n}/{m}科目", { g: pred.gpa.toFixed(2), n: pred.set, m: pred.total }) : t("科目ごとに S・A・B・C を決めると予測 GPA が出ます")} onClick={() => push({ kind: "goal" })} />
