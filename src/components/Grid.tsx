@@ -5,6 +5,9 @@ import { cellKey } from "../lib/schedule";
 import type { Course } from "../lib/types";
 import { roomOf, type Category } from "../lib/data";
 import { ALERT_LABEL, md, tokyoWeekday, type Alert } from "../lib/alerts";
+import type { Quest } from "../lib/quests";
+import { QuestMark, QUEST_LABEL } from "./Quests";
+import { ELEMENT_OF, ElementIcon, reactionOf } from "./Genshin";
 
 const EN_DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -23,13 +26,15 @@ interface Props {
   focusOf?: (c: Course) => Focus; // 出席が効く科目・点数の決め手が 1 つの科目に印
   alertsOf?: (c: Course, day: number) => Alert[]; // 近い試験・次回オンラインなど
   targetOf?: (c: Course) => Letter | null; // 科目ごとの目標評価。マスの右上に印を出す
+  questOf?: (c: Course) => Quest | null; // 任務（Canvas の課題など）の菱形をマスの左下に
+  genshin?: boolean; // 原神テーマ：元素の記号と、重複の「元素反応」を出す
 }
 
 /**
  * 「緋と方眼」の時間割。方眼紙の上にマスを明示配置し、同じ科目が連続する時限は 1 枚の色块にまとめる。
  * 四隅には製図の対位十字。重複は「斜線 + 1.5px 枠 + 角の点」を必ずセットで出す。
  */
-export function Grid({ days, periods, times, onPeriod, cells, offered, category, onCell, target, moved, isRequired, focusOf, alertsOf, targetOf }: Props) {
+export function Grid({ days, periods, times, onPeriod, cells, offered, category, onCell, target, moved, isRequired, focusOf, alertsOf, targetOf, questOf, genshin }: Props) {
   const todayIdx = tokyoWeekday() - 1; // 日本時間。月=0、日曜は 6 なので列なし
   const items = [];
   if (todayIdx < days)
@@ -86,9 +91,15 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
           <button key={`${d}-${p}`} class="cell clash" style={pos} aria-label={`${label} ${cs.map((x) => x.name).join(t("と"))}${t("が重複")}`} onClick={() => onCell(d, p)}>
             {cs.slice(0, 2).map((c) => (
               <span key={c.id} class={`half cat-${category(c)}`}>
+                {genshin && <ElementIcon el={ELEMENT_OF[category(c)]} size={11} class="half-el" />}
                 <b>{c.name}</b>
               </span>
             ))}
+            {genshin && (
+              <span class="reaction" aria-hidden="true">
+                {t(reactionOf(category(cs[0]), category(cs[1])))}
+              </span>
+            )}
           </button>,
         );
         continue;
@@ -103,14 +114,21 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
       const ex = al.find((a) => a.kind === "exam" || a.kind === "quiz");
       const tg = targetOf?.(c) ?? null;
       const must = !!isRequired?.(c);
+      const q = questOf?.(c) ?? null;
       items.push(
         <button
           key={`${d}-${p}`}
-          class={`cell filled cat-${category(c)} ${moved === c.id ? "is-moved" : ""} ${ex ? "has-exam" : ""} ${al.length ? "has-alert" : ""} ${hasNote ? "has-note" : ""} ${must ? "is-must" : ""} ${tg ? `has-tg tg-${tg}` : ""}`}
+          class={`cell filled cat-${category(c)} ${moved === c.id ? "is-moved" : ""} ${ex ? "has-exam" : ""} ${al.length ? "has-alert" : ""} ${hasNote ? "has-note" : ""} ${must ? "is-must" : ""} ${tg ? `has-tg tg-${tg}` : ""} ${q ? `has-quest q-${q.kind}` : ""}`}
           style={{ gridColumn: d + 1, gridRow: `${p + 1} / span ${span}` }}
-          aria-label={`${label}${span > 1 ? `–${p + span - 1}` : ""} ${c.name}${must ? t("（必修）") : ""}${tg ? t("（目標 {g}）", { g: tg }) : ""}${all.map((a) => `, ${dateLabel(a.date)} ${tv(ALERT_LABEL[a.kind])}${a.text ? `：${a.text}` : ""}`).join("")}`}
+          aria-label={`${label}${span > 1 ? `–${p + span - 1}` : ""} ${c.name}${must ? t("（必修）") : ""}${tg ? t("（目標 {g}）", { g: tg }) : ""}${all.map((a) => `, ${dateLabel(a.date)} ${tv(ALERT_LABEL[a.kind])}${a.text ? `：${a.text}` : ""}`).join("")}${q ? `, ${dateLabel(q.date)} ${t(QUEST_LABEL[q.kind])}${q.title ? `：${q.title}` : ""}` : ""}`}
           onClick={() => onCell(d, p)}
         >
+          {genshin && <ElementIcon el={ELEMENT_OF[category(c)]} size={13} class="cell-el" />}
+          {q && (
+            <span class="cell-quest">
+              <QuestMark kind={q.kind} size={13} />
+            </span>
+          )}
           <b class="name">
             {tg && (
               <i class={`tg tg-${tg}`} aria-hidden="true">

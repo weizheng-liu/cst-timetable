@@ -30,11 +30,13 @@ interface Props {
   goal?: Letter | null; // この科目の目標評価
   onGoal?: (g: Letter | null) => void;
   onRotation?: (v: boolean) => void;
+  /** 原神テーマ：この科目のキャラ（タップで次のキャラへ） */
+  chara?: { src: string; onNext: () => void } | null;
 }
 
 const md = dateLabel;
 
-export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal }: Props) {
+export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal, chara }: Props) {
   const { parts, complete } = evalParts(c);
   const sum = parts.reduce((s, p) => s + p.percent, 0) || 1;
   const regular = c.sessions.filter((s) => s.kind === "regular");
@@ -64,6 +66,11 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
 
   return (
     <>
+      {chara && (
+        <button class="detail-chara" onClick={chara.onNext} aria-label={t("キャラを替える")}>
+          <img src={chara.src} alt="" draggable={false} />
+        </button>
+      )}
       {focus && (
         <section class="now-card">
           {cur && curFlags ? (

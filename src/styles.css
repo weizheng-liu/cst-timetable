@@ -1086,3 +1086,253 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .tr-mini::after { content: ""; position: absolute; inset: -9px -4px; }
 .tr-mini[aria-pressed="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
 .block-title .tr-mini { margin-left: 8px; vertical-align: 1px; text-transform: none; letter-spacing: 0; }
+
+/* ================================================================== 任務（試験・重要・オンライン・課題 / Canvas） */
+.qmark { flex: none; display: block; }
+.qmark .qm-out { fill: var(--qm-o); }
+.qmark .qm-in { fill: var(--qm-i); }
+.qmark .qm-ex { stroke: var(--qm-x); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.qmark.q-exam { --qm-o: #d9a31f; --qm-i: #fff3c4; --qm-x: #7a4f00; }
+.qmark.q-legend { --qm-o: #9a6fd0; --qm-i: #f1e8ff; --qm-x: #4f2f86; }
+.qmark.q-world { --qm-o: #3f8fd8; --qm-i: #e2f0ff; --qm-x: #1d4f86; }
+.qmark.q-commission { --qm-o: #8e99ab; --qm-i: #ffffff; --qm-x: #4b5566; }
+.qmark.done { filter: grayscale(1); opacity: 0.55; }
+
+.quest-strip { margin: 8px 0 6px; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.quest-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 12px 4px; text-align: left; font-size: 12px; }
+.quest-head b { font-weight: 700; letter-spacing: 0.04em; }
+.quest-count { font: 600 11px/1 var(--font-mono); color: var(--ink-2); }
+.quest-all { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--ink-2); }
+.quest-list { list-style: none; margin: 0; padding: 0; }
+.quest + .quest { border-top: 1px solid var(--line); }
+.quest-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; text-align: left; }
+.quest-main { min-width: 0; }
+.quest-main b { display: block; font-size: 13px; line-height: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quest-main small { display: flex; gap: 6px; font-size: 10.5px; line-height: 14px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+.quest-course { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.quest-kind, .quest-src { flex: none; color: var(--ink-3); }
+.quest-when { text-align: right; }
+.quest-when b { display: block; font-size: 12px; line-height: 16px; font-weight: 700; }
+.quest-when small { display: block; font-size: 10px; line-height: 13px; color: var(--ink-3); white-space: nowrap; }
+.quest.is-urgent.q-exam .quest-when b { color: var(--exam); }
+.quest.is-urgent .quest-when b { color: var(--accent-text); }
+.quest.is-done { opacity: 0.55; }
+.quest.is-done .quest-main b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.quest-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--space-5)); padding: 2px var(--space-5) 6px; }
+.quest-tabs::-webkit-scrollbar { display: none; }
+.quest-tab { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; color: var(--ink-2); }
+.quest-tab small { font: 600 10.5px/1 var(--font-mono); color: var(--ink-3); }
+.quest-tab[aria-selected="true"] { background: var(--ink); color: var(--bg); box-shadow: none; }
+.quest-tab[aria-selected="true"] small { color: var(--bg); opacity: 0.7; }
+.quest-rule { margin: 4px 0 0; }
+.quest-empty { margin: 18px 0; text-align: center; }
+.quest-group .quest-list { border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.canvas-box { margin-top: 22px; padding-top: 4px; border-top: 1px solid var(--line); }
+.canvas-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.canvas-acts .btn { flex: 1; }
+.canvas-link { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; color: var(--accent-text); font-weight: 600; }
+.canvas-form .field input { width: 100%; height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); padding: 0 12px; font: 500 13px var(--font-mono); }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* マスの任務の菱形（右下） */
+.cell-quest { position: absolute; right: 2px; bottom: 2px; z-index: 1; line-height: 0; }
+.cell.has-quest .meta { padding-right: 13px; }
+.cell.has-quest.q-exam .cell-quest .qmark, .cell.has-quest.q-legend .cell-quest .qmark { animation: qpulse 2.4s ease-in-out infinite; }
+@keyframes qpulse { 50% { filter: drop-shadow(0 0 3px var(--qm-o)); } }
+@media (prefers-reduced-motion: reduce) { .cell.has-quest .cell-quest .qmark, .spin { animation: none; } }
+
+/* ================================================================== 原神（モンドの空 · 星の数 · 元素 · 任務） */
+.cell-el, .half-el, .corner-chara, .detail-chara, .primogem { display: none; }
+:root[data-theme="genshin"] {
+  --bg: #cfe6f5;
+  --surface: rgba(252, 249, 241, 0.9);
+  --surface-2: #fffdf7;
+  --sheet-bg: rgba(250, 247, 238, 0.97);
+  --foot-bg: rgba(250, 247, 238, 0.94);
+  --cell: rgba(255, 253, 245, 0.38);
+  --grid-minor: transparent;
+  --fill: #efe8d8;
+  --line: #e3d8bf;
+  --line-strong: #cdbd97;
+  --ink: #3b4255;
+  --ink-2: #636b80;
+  --ink-3: #9aa0ae;
+  --hiiro: #d3a443;
+  --accent: #2f8f93;
+  --accent-strong: #1f6b6e;
+  --accent-soft: #dcf0ee;
+  --accent-text: #23797d;
+  --on-accent: #ffffff;
+  --gs-gold: #e8c56a;
+  --gs-gold-deep: #b8862b;
+  --conflict: #d9724e;
+  --conflict-soft: #fbe5da;
+  --conflict-ink: #a8452a;
+  --cat-core-bg: #fffdf7;     --cat-core-ink: #3b4255;
+  --cat-elective-bg: #fffdf7; --cat-elective-ink: #3b4255;
+  --cat-general-bg: #fffdf7;  --cat-general-ink: #3b4255;
+  --cat-lang-bg: #fffdf7;     --cat-lang-ink: #3b4255;
+  --cat-lab-bg: #fffdf7;      --cat-lab-ink: #3b4255;
+  --scrim: rgba(30, 44, 70, 0.32);
+  --shadow-sheet: 0 -10px 40px rgba(30, 60, 90, 0.25);
+  --font-serif: "Noto Serif JP", "Noto Serif SC", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  color-scheme: light;
+}
+:root[data-theme="genshin"] body { background-image: none; background-color: var(--bg); }
+/* 背景：選んだ画像、なければ既定の空（青空・雲・草原） */
+:root[data-theme="genshin"] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.12)),
+    var(--gs-bg,
+      radial-gradient(ellipse 40% 12% at 22% 18%, rgba(255, 255, 255, 0.95), transparent 70%),
+      radial-gradient(ellipse 30% 9% at 30% 15%, rgba(255, 255, 255, 0.85), transparent 70%),
+      radial-gradient(ellipse 45% 14% at 82% 30%, rgba(255, 255, 255, 0.9), transparent 70%),
+      radial-gradient(ellipse 70% 30% at 50% 100%, #7cc85a, transparent 70%),
+      linear-gradient(#2d7fd0 0%, #5aa6e6 45%, #a8d6f2 70%, #8fcf6a 88%, #5fae45 100%));
+  background-size: cover;
+  background-position: center;
+}
+/* 白い二重線の額縁と四隅の菱形 */
+:root[data-theme="genshin"] body::after {
+  content: ""; position: fixed; inset: 7px; z-index: 25; pointer-events: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 14px;
+  box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px rgba(255, 255, 255, 0.5);
+}
+:root[data-theme="genshin"] .topbar { padding-top: 18px; }
+:root[data-theme="genshin"] .brand-mark { transform: rotate(45deg) scale(0.85); background: var(--gs-gold); box-shadow: 0 0 6px var(--gs-gold); }
+:root[data-theme="genshin"] .brand-ja, :root[data-theme="genshin"] .brand .eyebrow, :root[data-theme="genshin"] .term { color: #fff; text-shadow: 0 1px 3px rgba(20, 40, 70, 0.6); }
+:root[data-theme="genshin"] .titlerow { border-bottom-color: rgba(255, 255, 255, 0.7); }
+:root[data-theme="genshin"] .titlerow::after { width: 10px; height: 10px; bottom: -6px; left: 0; background: var(--gs-gold); transform: rotate(45deg); }
+:root[data-theme="genshin"] .title {
+  font-family: var(--font-serif); font-weight: 900; color: var(--accent);
+  text-shadow: 2px 0 #fff, -2px 0 #fff, 0 2px #fff, 0 -2px #fff, 1.5px 1.5px #fff, -1.5px -1.5px #fff, 1.5px -1.5px #fff, -1.5px 1.5px #fff, 0 3px 10px rgba(0, 50, 80, 0.35);
+}
+:root[data-theme="genshin"] .sat-btn, :root[data-theme="genshin"] .plan-note { color: #fff; text-shadow: 0 1px 3px rgba(20, 40, 70, 0.6); }
+:root[data-theme="genshin"] .chip-btn, :root[data-theme="genshin"] .seg, :root[data-theme="genshin"] .gpa-chip { background: rgba(252, 249, 241, 0.92); }
+:root[data-theme="genshin"] .gpa-chip { box-shadow: inset 0 0 0 1px var(--gs-gold); }
+:root[data-theme="genshin"] .primogem { display: block; margin-right: -2px; }
+:root[data-theme="genshin"] .icon-btn { color: #fff; filter: drop-shadow(0 1px 2px rgba(20, 40, 70, 0.6)); }
+
+/* 時間割は奶油色の半透明パネルに */
+:root[data-theme="genshin"] .gridwrap {
+  margin-left: calc(var(--space-3) - var(--space-5) + 2px); margin-right: calc(var(--space-3) - var(--space-5) + 2px);
+  padding: 8px 6px 8px 2px; border-radius: 14px; background: rgba(251, 248, 240, 0.86);
+  box-shadow: inset 0 0 0 1.5px #e6dcc2, inset 0 0 0 4px rgba(255, 255, 255, 0.7), inset 0 0 0 5px #e9dfc6, 0 6px 18px rgba(30, 60, 90, 0.22);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+:root[data-theme="genshin"] .reg { display: none; }
+:root[data-theme="genshin"] .grid .head { font-family: var(--font-serif); font-weight: 700; color: var(--ink-2); }
+:root[data-theme="genshin"] .grid .head.today { color: #fff; }
+:root[data-theme="genshin"] .grid .head.today .dname { display: inline-block; padding: 0 8px; border-radius: 10px; background: var(--accent); }
+:root[data-theme="genshin"] .today-col { background: rgba(47, 143, 147, 0.07) !important; border-radius: 8px; }
+:root[data-theme="genshin"] .cell.empty { background: transparent; box-shadow: inset 0 0 0 1px rgba(184, 154, 94, 0.28); border-radius: 8px; }
+:root[data-theme="genshin"] .cell.empty.has-offer { background: rgba(255, 255, 255, 0.35); }
+:root[data-theme="genshin"] .cell.filled { border-radius: 8px; background: #fffdf7; box-shadow: inset 0 0 0 1px #e3d8bf, 0 1px 2px rgba(60, 50, 30, 0.12); }
+:root[data-theme="genshin"] .cell .name { font-family: var(--font-serif); }
+/* 目標の星：A 紫・B 青・C 灰は上辺の色、S だけ金のカード */
+:root[data-theme="genshin"] .cell.filled.tg-A { box-shadow: inset 0 3px 0 #a67fcc, inset 0 0 0 1px #e3d8bf, 0 1px 2px rgba(60, 50, 30, 0.12); }
+:root[data-theme="genshin"] .cell.filled.tg-B { box-shadow: inset 0 3px 0 #6a9cc4, inset 0 0 0 1px #e3d8bf, 0 1px 2px rgba(60, 50, 30, 0.12); }
+:root[data-theme="genshin"] .cell.filled.tg-C { box-shadow: inset 0 3px 0 #a9b1bd, inset 0 0 0 1px #e3d8bf, 0 1px 2px rgba(60, 50, 30, 0.12); }
+:root[data-theme="genshin"] .cell .tg { font-family: var(--font-serif); font-style: italic; font-weight: 900; box-shadow: none; }
+:root[data-theme="genshin"] .cell .tg-A { color: #8a63b8; }
+:root[data-theme="genshin"] .cell .tg-B { color: #4f7fb0; }
+:root[data-theme="genshin"] .cell .tg-C { color: #8a93a3; }
+:root[data-theme="genshin"] .cell.filled.tg-S { background: linear-gradient(160deg, #9a6430, #c98a3a 55%, #ecbd62); color: #fff; box-shadow: 0 1px 3px rgba(80, 50, 10, 0.35); }
+:root[data-theme="genshin"] .cell.filled.tg-S .name, :root[data-theme="genshin"] .cell.filled.tg-S .meta { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+:root[data-theme="genshin"] .cell .tg-S { color: #fff; text-shadow: 0 0 6px #ffe7a0; }
+:root[data-theme="genshin"] .cell.filled.tg-S::after { content: ""; position: absolute; top: -30%; left: -40%; width: 18px; height: 160%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); transform: rotate(25deg); animation: gs-shine 3.6s ease-in-out infinite; pointer-events: none; }
+@keyframes gs-shine { 0%, 60% { left: -40%; } 100% { left: 140%; } }
+/* 必修：金の光る枠（いちばん目立つ・落とせない） */
+:root[data-theme="genshin"] .cell.filled.is-must { outline: 2px solid var(--gs-gold); outline-offset: -2px; }
+:root[data-theme="genshin"] .cell.filled.is-must:not(.tg-S) { background: linear-gradient(160deg, #fff6dc, #fffdf7 55%); }
+:root[data-theme="genshin"] .cell.filled.is-must { box-shadow: 0 0 0 2px rgba(232, 197, 106, 0.3), 0 0 10px rgba(232, 197, 106, 0.65); z-index: 1; }
+:root[data-theme="genshin"] .cell.filled.is-must.tg-A { box-shadow: inset 0 3px 0 #a67fcc, 0 0 0 2px rgba(232, 197, 106, 0.3), 0 0 10px rgba(232, 197, 106, 0.65); }
+:root[data-theme="genshin"] .cell.filled.is-must.tg-B { box-shadow: inset 0 3px 0 #6a9cc4, 0 0 0 2px rgba(232, 197, 106, 0.3), 0 0 10px rgba(232, 197, 106, 0.65); }
+:root[data-theme="genshin"] .cell.filled.is-must.tg-C { box-shadow: inset 0 3px 0 #a9b1bd, 0 0 0 2px rgba(232, 197, 106, 0.3), 0 0 10px rgba(232, 197, 106, 0.65); }
+:root[data-theme="genshin"] .cell .meta .must { color: #5a3d0c; background: linear-gradient(90deg, #e9c463, #f7e0a0); padding: 0 3px; border-radius: 2px; }
+:root[data-theme="genshin"] .cell.filled.has-exam.is-must { box-shadow: 0 0 0 2px rgba(232, 197, 106, 0.3), 0 0 12px rgba(232, 197, 106, 0.8); }
+/* 元素の記号（区分）。右下に小さく、任務があればその左 */
+:root[data-theme="genshin"] .cell-el { display: block; position: absolute; right: 3px; bottom: 3px; opacity: 0.95; }
+:root[data-theme="genshin"] .cell.has-quest .cell-el { right: 17px; }
+:root[data-theme="genshin"] .cell.filled .meta { padding-right: 15px; }
+:root[data-theme="genshin"] .cell.filled.has-quest .meta { padding-right: 30px; }
+:root[data-theme="genshin"] .half-el { display: inline-block; flex: none; margin-right: 2px; }
+:root[data-theme="genshin"] .cell.clash { background: rgba(255, 253, 247, 0.92); border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--conflict); }
+:root[data-theme="genshin"] .half { background: transparent; color: var(--ink); }
+:root[data-theme="genshin"] .reaction {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; white-space: nowrap;
+  font: 900 10.5px/1 var(--font-serif); letter-spacing: 0.08em; color: #fff; padding: 3px 7px; border-radius: 10px;
+  background: linear-gradient(90deg, #9a5fd0, #e0703a); box-shadow: 0 0 8px rgba(230, 120, 80, 0.75);
+}
+.reaction { display: none; }
+:root[data-theme="genshin"] .reaction { display: block; }
+:root[data-theme="genshin"] .note { background: rgba(252, 249, 241, 0.92); }
+:root[data-theme="genshin"] .bulk-btn, :root[data-theme="genshin"] .floating { background: rgba(252, 249, 241, 0.9); }
+/* 任務の追跡：原神の左上の任務表示のような暗い帯 */
+:root[data-theme="genshin"] .quest-strip { background: linear-gradient(90deg, rgba(30, 40, 62, 0.82), rgba(30, 40, 62, 0.62) 70%, rgba(30, 40, 62, 0.4)); box-shadow: none; color: #fff; border-radius: 8px; }
+:root[data-theme="genshin"] .quest-strip .quest-head b { color: #f2d27f; }
+:root[data-theme="genshin"] .quest-strip .quest-count, :root[data-theme="genshin"] .quest-strip .quest-all { color: rgba(255, 255, 255, 0.75); }
+:root[data-theme="genshin"] .quest-strip .quest + .quest { border-top-color: rgba(255, 255, 255, 0.12); }
+:root[data-theme="genshin"] .quest-strip .quest-main small, :root[data-theme="genshin"] .quest-strip .quest-when small, :root[data-theme="genshin"] .quest-strip .quest-kind, :root[data-theme="genshin"] .quest-strip .quest-src { color: rgba(255, 255, 255, 0.72); }
+:root[data-theme="genshin"] .quest-strip .quest.is-urgent .quest-when b { color: #f2d27f; }
+:root[data-theme="genshin"] .quest-strip .qmark { filter: drop-shadow(0 0 3px var(--qm-o)); }
+/* シート */
+:root[data-theme="genshin"] .sheet { border-top: 1.5px solid #e6dcc2; box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.6), var(--shadow-sheet); }
+:root[data-theme="genshin"] .sheet-head h2 { font-family: var(--font-serif); color: var(--accent); }
+:root[data-theme="genshin"] .section-label { display: flex; align-items: center; gap: 6px; font-family: var(--font-serif); color: var(--ink); font-size: 12.5px; }
+:root[data-theme="genshin"] .section-label::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); background: #b89a5e; flex: none; }
+:root[data-theme="genshin"] .creditbar { border-top: 1.5px solid #e6dcc2; }
+:root[data-theme="genshin"] .ruler-plan, :root[data-theme="genshin"] .cb-line b.is-plan { background: var(--accent); }
+:root[data-theme="genshin"] .cb-line b.is-plan { background: none; color: var(--accent); }
+/* キャラ */
+:root[data-theme="genshin"] .corner-chara { display: block; position: fixed; z-index: 24; padding: 0; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); }
+:root[data-theme="genshin"] .corner-chara img { display: block; width: 100%; height: auto; pointer-events: none; }
+:root[data-theme="genshin"] .corner-chara.cc-0 { top: calc(env(safe-area-inset-top) + 10px); right: max(12px, calc(50vw - 540px + 8px)); width: 60px; }
+:root[data-theme="genshin"] .app { position: relative; }
+:root[data-theme="genshin"] .corner-chara.cc-1 { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 96px); left: 4px; width: 64px; z-index: 2; } /* ページの最後（注記の横）に座る。スクロールすると見える */
+:root[data-theme="genshin"] .brand .eyebrow { display: none; }
+:root[data-theme="genshin"] .titlerow { padding-right: 62px; }
+:root[data-theme="genshin"] .detail-chara { display: block; float: right; width: 104px; margin: -10px -6px 0 8px; padding: 0; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.2)); }
+:root[data-theme="genshin"] .detail-chara img { display: block; width: 100%; height: auto; }
+:root[data-theme="genshin"] .detail-chara:active { transform: scale(0.94) rotate(-4deg); }
+/* 祈願（流れ星） */
+.wish { position: fixed; inset: 0; z-index: 60; background: radial-gradient(ellipse at 50% 80%, #2d3d78 0%, #141a3a 55%, #090b1e 100%); color: #fff; animation: wish-in 0.35s ease-out; cursor: pointer; }
+.wish-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wish-trail { stroke-dasharray: 520; stroke-dashoffset: 520; animation: wish-trail 1.1s 0.15s cubic-bezier(0.3, 0.6, 0.3, 1) forwards; }
+.wish-head { opacity: 0; transform-origin: 250px 410px; animation: wish-head 0.9s 1.05s ease-out forwards; }
+.wish-card { position: absolute; left: 0; right: 0; top: 58%; text-align: center; opacity: 0; animation: wish-card 0.6s 1.5s ease-out forwards; font-family: var(--font-serif, serif); }
+.wish-s { font: 900 64px/1 "Noto Serif JP", serif; color: #ffe08a; text-shadow: 0 0 18px #ffb52e, 0 0 40px #ffb52e; }
+.wish-name { margin-top: 8px; font-size: 22px; font-weight: 700; letter-spacing: 0.08em; }
+.wish-stars { margin-top: 8px; color: #ffcc32; font-size: 20px; letter-spacing: 4px; text-shadow: 0 0 8px #ffb52e; }
+.wish-sub { margin-top: 10px; font-size: 13px; opacity: 0.85; }
+.wish-tap { margin-top: 22px; font-size: 12px; opacity: 0.6; }
+.wish-skip { position: absolute; right: 20px; top: calc(env(safe-area-inset-top) + 18px); color: #fff; opacity: 0.75; font-size: 12px; }
+@keyframes wish-in { from { opacity: 0; } }
+@keyframes wish-trail { to { stroke-dashoffset: 0; } }
+@keyframes wish-head { 0% { opacity: 0; transform: scale(0.3); } 60% { opacity: 1; transform: scale(1.6); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes wish-card { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .wish-trail { stroke-dashoffset: 0; animation: none; }
+  .wish-head, .wish-card { opacity: 1; animation: none; }
+  :root[data-theme="genshin"] .cell.filled.tg-S::after { animation: none; display: none; }
+}
+/* テーマ設定：背景とキャラ */
+.gs-tools { margin-top: 6px; }
+.gs-bgs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gs-bg { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.gs-bg.on { outline: 3px solid var(--gs-gold, #e8c56a); outline-offset: 2px; }
+.gs-bg-pick { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.gs-bg-default { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; color: #fff; font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); background: linear-gradient(#2d7fd0, #a8d6f2 65%, #8fcf6a 85%, #5fae45); }
+.gs-del { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); color: #fff; }
+.gs-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; aspect-ratio: 3 / 4; border-radius: 10px; border: 2px dashed var(--line-strong); color: var(--ink-2); font-size: 11px; cursor: pointer; text-align: center; }
+.gs-charas { display: flex; flex-wrap: wrap; gap: 6px; }
+.gs-charas .gs-add { width: 58px; height: 58px; aspect-ratio: auto; }
+.gs-chara { position: relative; width: 58px; height: 58px; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.gs-chara img { width: 100%; height: 100%; object-fit: contain; }
+.gs-chara .gs-del { right: -4px; top: -4px; width: 18px; height: 18px; }
+.gs-toggle { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+.sw-genshin > span { background: linear-gradient(#2d7fd0, #a8d6f2 60%, #7cc85a) !important; }
+.sw-genshin i { background: #fffdf7; } .sw-genshin b { background: #e8c56a; transform: rotate(45deg) scale(0.8); }
+:root[data-theme="genshin"] footer.foot { padding-left: 72px; min-height: 80px; color: #fff; text-shadow: 0 1px 3px rgba(20, 40, 70, 0.7); }
+:root[data-theme="genshin"] footer.foot a { color: #fff; }
