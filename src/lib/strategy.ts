@@ -91,7 +91,25 @@ export type Decider = { by: "test" | "report" | "part"; pct: number; label: stri
 export type Focus =
   | { kind: "attend"; reasons: ("required" | "weight" | "rule")[]; weight: number; decider: Decider | null }
   | { kind: "score"; decider: Decider; weight: number }
+  | { kind: "pick"; emph: Emph; auto: Focus }
   | null;
+
+// ── 学生が自分で選ぶ「重要なもの」（授業で先生が言ったことなど）。自動判定を上書きし、この端末にだけ保存 ──
+// tier：1 = 塗り（落とすと単位が危ない）／2 = 淡い塗り／3 = 枠線／4 = 点線（決め手なし）。上ほど目立つ
+export type Emph = "both" | "attend" | "exam" | "quiz" | "report" | "daily" | "none";
+export const EMPHS: { id: Emph; label: string; short: string; tier: 1 | 2 | 3 | 4 }[] = [
+  { id: "both", label: k("出席・試験ともに重要"), short: k("出試"), tier: 1 },
+  { id: "attend", label: k("出席が効く"), short: k("出"), tier: 1 },
+  { id: "exam", label: k("試験が重要"), short: k("試"), tier: 1 },
+  { id: "quiz", label: k("理解度確認テストが重要"), short: k("確"), tier: 2 },
+  { id: "report", label: k("課題が重要"), short: k("課"), tier: 2 },
+  { id: "daily", label: k("平常点・参加が重要"), short: k("平"), tier: 3 },
+  { id: "none", label: k("特に決め手なし"), short: "", tier: 4 },
+];
+export const isEmph = (v: unknown): v is Emph => EMPHS.some((e) => e.id === v);
+export const emphOf = (id: Emph) => EMPHS.find((e) => e.id === id)!;
+/** 自分で選んだものがあれば自動判定より優先 */
+export const withPick = (auto: Focus, pick: Emph | null | undefined): Focus => (pick ? { kind: "pick", emph: pick, auto } : auto);
 
 /** 点数の決め手：試験・小テストの合計が半分以上なら「試験」、レポート・課題・発表が半分以上なら「課題」、ほかは最大の項目 */
 export function deciderOf(st: Strategy): Decider | null {

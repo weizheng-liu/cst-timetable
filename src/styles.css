@@ -957,7 +957,7 @@ button.tag.fail { cursor: pointer; }
 .now-content { margin: 8px 0 4px; font-size: 14.5px; line-height: 22px; color: var(--ink); white-space: pre-wrap; }
 .now-content.cancel { text-decoration: line-through; color: var(--ink-3); }
 .now-eval { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
-.now-eval-h { font-size: 11px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.04em; }
+.now-eval-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.04em; }
 .now-eval .evalbar { margin: 2px 0 4px; }
 .now-eval-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ink-2); }
 .now-eval-list .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
@@ -980,7 +980,37 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .cell .meta .fx-dot.att { background: var(--attend); color: var(--on-attend); }
 .cell .meta .fx-dot.score { border: 1px dashed currentColor; line-height: 8px; }
 @media (min-width: 520px) { .cell .meta .fx-dot { font-size: 9px; line-height: 11px; } }
-.cell.filled:has(.fx-dot.att) { box-shadow: inset 3px 0 0 var(--attend); }
+.cell.filled:has(.fx-dot.att), .cell.filled:has(.fx-dot.em-attend), .cell.filled:has(.fx-dot.em-both) { box-shadow: inset 3px 0 0 var(--attend); }
+/* 自分で選んだ「重要なもの」。色＝何か（藍 出席 / 山吹 試験 / 藤 課題）、塗りの強さ＝どれだけ効くか（tier1 塗り → 2 淡い塗り → 3 枠線 → 4 点線） */
+.em::before { font-size: 0.8em; }
+.em.tier1 { background: var(--attend); color: var(--on-attend); }
+.em.em-exam { background: var(--exam); color: var(--on-exam); }
+.em-both::before, .em-attend::before { content: "●"; }
+.em-both::after { content: "◆"; font-size: 0.8em; color: var(--exam); }
+.em-exam::before { content: "◆"; }
+.em.tier2 { background: var(--exam-bg); color: var(--exam-ink); box-shadow: inset 0 0 0 1px var(--exam); }
+.em-quiz::before { content: "◇"; }
+.em.em-report { background: var(--task-bg); color: var(--task-ink); box-shadow: inset 0 0 0 1px var(--task); }
+.em-report::before { content: "■"; font-size: 0.7em; }
+.em.tier3 { background: transparent; color: var(--attend-ink); box-shadow: inset 0 0 0 1.5px var(--attend); }
+.em-daily::before { content: "○"; }
+.em.tier4 { background: transparent; color: var(--ink-2); border: 1px dashed var(--ink-3); font-weight: 500; }
+.em-none::before { content: "–"; }
+.cell .meta .fx-dot.em::before, .cell .meta .fx-dot.em::after { content: none; }
+.em-btn { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 2px; margin: -2px 0; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); cursor: pointer; font: inherit; }
+.em-btn:hover, .em-btn.open { background: var(--fill); }
+.em-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.em-btn svg { transition: transform 0.15s; }
+.em-btn.open svg { transform: rotate(180deg); }
+.em-empty { border: 1px dashed var(--line-strong); color: var(--ink-2); font-weight: 500; }
+.em-menu { flex-basis: 100%; display: grid; gap: 8px; margin-top: 4px; padding: 10px; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); letter-spacing: 0; }
+.em-hint { font-size: 11.5px; font-weight: 500; color: var(--ink-2); line-height: 16px; }
+.em-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.em-opt, .em-auto { display: inline-flex; align-items: center; gap: 6px; padding: 3px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; font: inherit; }
+.em-opt .fx { font-size: 12px; line-height: 18px; padding: 2px 9px; }
+.em-opt.on { box-shadow: 0 0 0 2px var(--accent); }
+.em-auto { justify-self: start; padding: 4px 10px 4px 10px; font-size: 12px; font-weight: 500; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+.em-auto.on { color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
 .strategy .block-title .fine { font-weight: 400; margin-left: 6px; }
 .focus-card { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--fill); margin-bottom: 8px; }
 .focus-card.is-attend { background: var(--attend-bg); color: var(--attend-ink); }

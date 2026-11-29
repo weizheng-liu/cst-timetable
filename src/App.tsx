@@ -15,7 +15,7 @@ import { CornerCharas, GenshinTools, Primogem, WishIntro } from "./components/Ge
 import { addAsset, allAssets, charaFor, isBuiltin, loadPrefs, removeAsset, savePrefs, shrink, type Asset, type GenshinPrefs } from "./lib/assets";
 import { CanvasError, clearDetailCache, fetchCanvas, isStale, loadCanvas, saveCanvas, type CanvasConfig } from "./lib/canvas";
 import { inWindow, matchCourse, questByCourse, questFromAlert, sortQuests, type Quest } from "./lib/quests";
-import { cumulativeGpa, focusOf, predictGpa, type Letter } from "./lib/strategy";
+import { cumulativeGpa, focusOf, predictGpa, withPick, type Emph, type Letter } from "./lib/strategy";
 import { useInstall } from "./lib/pwa";
 import { customToCourse, isCustomId, newCustomId, type CustomCourse } from "./lib/custom";
 import { entriesFromHash, type Entry } from "./lib/importer";
@@ -212,7 +212,15 @@ export function App() {
     });
   const termTargets = termCourses.map((c) => ({ name: c.name, credits: c.credits, goal: targetOf(c) }));
   const pred = predictGpa(termTargets);
-  const focusFor = (c: Course) => focusOf(c, isRequired(c));
+  const emphOf = (c: Course): Emph | null => st.emph[gradeKey(c.name)] ?? null;
+  const setEmph = (c: Course, e: Emph | null) =>
+    setSt((s) => {
+      const emph = { ...s.emph };
+      if (e) emph[gradeKey(c.name)] = e;
+      else delete emph[gradeKey(c.name)];
+      return { ...s, emph };
+    });
+  const focusFor = (c: Course) => withPick(focusOf(c, isRequired(c)), emphOf(c));
   const retake = useMemo(() => new Set(gs.failedRequired.map((r) => gradeKey(r.name))), [gs]);
   const isRetake = (c: Course) => retake.has(gradeKey(c.name));
   // 単位・卒業要件は全学年の計画を合算する（同じ科目名は 1 回だけ数える）
@@ -805,7 +813,7 @@ export function App() {
               },
             }
           : null;
-        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
+        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} emph={emphOf(c)} onEmph={(e) => setEmph(c, e)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
       }
       case "credits":
         return (

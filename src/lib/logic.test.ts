@@ -795,3 +795,16 @@ describe("今学期の科目一覧：在籍キャンパスを上に", () => {
     expect(none.every((e) => !e.away)).toBe(true);
   });
 });
+
+describe("成績評価の「重要なもの」（自分で選ぶ）", () => {
+  it("選んだものは自動判定より優先し、外すと自動判定に戻る", async () => {
+    const { withPick } = await import("./strategy");
+    const auto = { kind: "score", decider: { by: "test", pct: 60, label: "" }, weight: 0 } as const;
+    expect(withPick(auto, "report")).toEqual({ kind: "pick", emph: "report", auto });
+    expect(withPick(auto, null)).toBe(auto);
+  });
+  it("保存データは知っている選択肢だけ読み込む", () => {
+    const s = sanitize({ emph: { 電磁気学: "quiz", 英語: "bogus", "": "exam" } });
+    expect(s.emph).toEqual({ 電磁気学: "quiz" });
+  });
+});

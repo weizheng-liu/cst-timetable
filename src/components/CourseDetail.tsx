@@ -8,9 +8,9 @@ import { useEffect, useState } from "preact/hooks";
 import type { Session } from "../lib/types";
 import { dateLabel, getLang, t, tv } from "../lib/i18n";
 import { hasTranslation, isEnglishCourse, translator, type Translator } from "../lib/syllabus-tr";
-import { FocusBadge, StrategySection } from "./Strategy";
+import { EmphPick, FocusBadge, StrategySection } from "./Strategy";
 import { TargetPick } from "./Target";
-import { focusOf, type Letter } from "../lib/strategy";
+import { focusOf, withPick, type Emph, type Letter } from "../lib/strategy";
 
 interface Props {
   c: Course;
@@ -29,6 +29,8 @@ interface Props {
   rotation?: Record<string, boolean>;
   goal?: Letter | null; // この科目の目標評価
   onGoal?: (g: Letter | null) => void;
+  emph?: Emph | null; // 成績評価で何が重要か（自分で選んだもの）
+  onEmph?: (e: Emph | null) => void;
   onRotation?: (v: boolean) => void;
   /** 原神テーマ：この科目のキャラ（タップで次のキャラへ） */
   chara?: { src: string; onNext: () => void } | null;
@@ -36,7 +38,7 @@ interface Props {
 
 const md = dateLabel;
 
-export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal, chara }: Props) {
+export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal, emph, onEmph, chara }: Props) {
   const { parts, complete } = evalParts(c);
   const sum = parts.reduce((s, p) => s + p.percent, 0) || 1;
   const regular = c.sessions.filter((s) => s.kind === "regular");
@@ -100,7 +102,8 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, marks = {}, 
           )}
           <div class="now-eval">
             <span class="now-eval-h">
-              {t("成績評価")} <FocusBadge f={focusOf(c, !!req?.required)} small />
+              {t("成績評価")}{" "}
+              {onEmph ? <EmphPick auto={focusOf(c, !!req?.required)} pick={emph ?? null} onPick={onEmph} /> : <FocusBadge f={withPick(focusOf(c, !!req?.required), emph)} small />}
               {goal && <span class="tag on">{t("目標 {g}", { g: goal })}</span>}
             </span>
             {parts.length > 0 && complete && (

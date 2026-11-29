@@ -5,6 +5,7 @@ import { GRADE_LIST, type Grades } from "./grades";
 import { MARK_KEY_RE, NOTE_MAX, type Marks } from "./alerts";
 import { sanitizeCustom, type CustomCourse } from "./custom";
 import { detectLang, isLang, type Lang } from "./i18n";
+import { isEmph, type Emph } from "./strategy";
 
 /**
  * Everything the user does is stored only in this browser (localStorage).
@@ -29,6 +30,7 @@ export interface SavedState {
   rotation: Record<string, boolean>; // 班ごとにテーマが違う実験か（自動判定の上書き。科目id → true/false）
   custom: CustomCourse[]; // 自分で追加した科目（id は "my:…"）。この端末と JSON 保存のみ
   targets: Targets; // 科目ごとの目標評価（S/A/B/C）。キーは科目名の正規化（クラスを移しても残る）
+  emph: Record<string, Emph>; // 成績評価で何が重要か（自分で選んだもの）。キーは科目名の正規化。この端末と JSON 保存のみ
   photoDim: number; // 写真テーマの暗さ (0.3–0.85)。写真そのものは別キー（BG_KEY）に保存し JSON には含めない
 }
 
@@ -39,7 +41,7 @@ export const THEMES: Theme[] = ["system", "light", "dark", "sepia", "blueprint",
 
 const KEY = "cst-timetable:v1";
 
-export const emptyState = (): SavedState => ({ version: 1, profile: null, dataYear: null, selected: [], plans: {}, planGrade: null, view: defaultView(), earned: {}, periodTimes: {}, theme: "system", showSat: false, marks: {}, grades: {}, lang: detectLang(), rotation: {}, custom: [], targets: {}, photoDim: 0.55 });
+export const emptyState = (): SavedState => ({ version: 1, profile: null, dataYear: null, selected: [], plans: {}, planGrade: null, view: defaultView(), earned: {}, periodTimes: {}, theme: "system", showSat: false, marks: {}, grades: {}, lang: detectLang(), rotation: {}, custom: [], targets: {}, emph: {}, photoDim: 0.55 });
 
 export function defaultView(d = new Date()): "前期" | "後期" {
   const m = d.getMonth() + 1;
@@ -130,6 +132,11 @@ export function sanitize(x: any): SavedState {
     ),
     custom: sanitizeCustom(x.custom),
     targets: sanitizeTargets(x.targets, x.goal),
+    emph: Object.fromEntries(
+      Object.entries<any>(x.emph && typeof x.emph === "object" ? x.emph : {})
+        .filter(([k, v]) => typeof k === "string" && k.length > 0 && k.length <= 80 && isEmph(v))
+        .slice(0, 400),
+    ),
     photoDim: typeof x.photoDim === "number" && x.photoDim >= 0.3 && x.photoDim <= 0.85 ? x.photoDim : 0.55,
   };
 }

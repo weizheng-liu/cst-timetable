@@ -1,5 +1,7 @@
+import { useState } from "preact/hooks";
+import { ChevronDown } from "lucide-preact";
 import { k, t } from "../lib/i18n";
-import { focusOf, GRADE_SCALE, mentionsOf, strategyOf, type CondKind, type Decider, type Focus, type Letter, type Strategy } from "../lib/strategy";
+import { emphOf, EMPHS, focusOf, GRADE_SCALE, type Emph, mentionsOf, strategyOf, type CondKind, type Decider, type Focus, type Letter, type Strategy } from "../lib/strategy";
 import type { Course } from "../lib/types";
 
 const COND_LABEL: Record<CondKind, string> = { attendance: k("出席"), submission: k("提出"), score: k("点数"), exclude: k("対象外") };
@@ -15,11 +17,53 @@ export function deciderBadge(d: Decider): string {
 /** 重点のバッジ：出席が効く（塗り）／点数は試験・課題で決まる（点線枠）。色だけでなく形と文字でも区別する */
 export function FocusBadge({ f, small }: { f: Focus; small?: boolean }) {
   if (!f) return null;
+  if (f.kind === "pick") return <EmphBadge e={f.emph} small={small} />;
   if (f.kind === "attend") return <span class={`fx fx-att ${small ? "sm" : ""}`}>{t("出席が効く")}</span>;
   return <span class={`fx fx-score ${small ? "sm" : ""}`}>{deciderBadge(f.decider)}</span>;
 }
 
+/** 自分で選んだ「重要なもの」。tier が上ほど目立つ（塗り → 淡い塗り → 枠線 → 点線） */
+function EmphBadge({ e, small }: { e: Emph; small?: boolean }) {
+  const x = emphOf(e);
+  return <span class={`fx em em-${e} tier${x.tier} ${small ? "sm" : ""}`}>{t(x.label)}</span>;
+}
+
+/** 成績評価の横の「重要なもの」ボタン。押すと選択肢が開き、選ぶとこの端末に保存される */
+export function EmphPick({ auto, pick, onPick }: { auto: Focus; pick: Emph | null; onPick: (e: Emph | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const choose = (e: Emph | null) => {
+    onPick(e);
+    setOpen(false);
+  };
+  const cur: Focus = pick ? { kind: "pick", emph: pick, auto } : auto;
+  return (
+    <>
+      <button type="button" class={`em-btn ${open ? "open" : ""}`} aria-expanded={open} aria-label={t("何が重要かを選ぶ")} onClick={() => setOpen(!open)}>
+        {cur ? <FocusBadge f={cur} small /> : <span class="fx em-empty sm">{t("何が重要？")}</span>}
+        <ChevronDown size={12} aria-hidden="true" />
+      </button>
+      {open && (
+        <div class="em-menu" role="group" aria-label={t("この科目で重要なもの")}>
+          <span class="em-hint">{t("授業で先生が言ったことに合わせて選べます（この端末にだけ保存）")}</span>
+          <div class="em-opts">
+            {EMPHS.map((x) => (
+              <button type="button" key={x.id} class={`em-opt ${pick === x.id ? "on" : ""}`} aria-pressed={pick === x.id} onClick={() => choose(x.id)}>
+                <EmphBadge e={x.id} small />
+              </button>
+            ))}
+          </div>
+          <button type="button" class={`em-auto ${pick ? "" : "on"}`} aria-pressed={!pick} onClick={() => choose(null)}>
+            {t("シラバスから自動判定")}
+            {auto && <FocusBadge f={auto} small />}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 function focusLine(f: Focus, mentions: string[]): string {
+  if (f?.kind === "pick") return focusLine(f.auto, mentions);
   if (!f) return mentions.length ? t("配点の割合は書かれていません。評価に使うと書かれているのは：{list}", { list: mentions.map((m) => t(m)).join("、") }) : t("シラバスの配点が読み取れないため、重点は判定していません。");
   if (f.kind === "attend") {
     const why = f.reasons.map((r) => (r === "required" ? t("必修（落とすと再履修）") : r === "weight" ? (f.weight ? t("出席・平常点が {n}%", { n: f.weight }) : t("出席重視")) : t("シラバスに出席の条件あり")));
