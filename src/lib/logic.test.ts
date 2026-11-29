@@ -21,12 +21,63 @@ import { hashText, isEnglishCourse, translator } from "./syllabus-tr";
 import { SYLLABUS_ZH } from "./syllabus-zh";
 import { conditionsOf, cumulativeGpa, focusOf, mentionsOf, predictGpa, strategyOf } from "./strategy";
 import { chosenIds, dayOf, detectGrid, gradeForYear, headerInfo, inkRatio, matchCells, parseCell, periodOf, sequence, similarity } from "./screenshot";
+import { campusTravel, funabashiPlace } from "./campus";
+import { arrivalTiming, classTime, currentAndNext, lessonsOn } from "./dusk";
+import { PERIOD_TIMES } from "./periods";
 
 const mk = (id: string, name: string, term: Course["term"], slots: [number, number][], extra: Partial<Course> = {}): Course => ({
   id, pageId: 1, code: id, name, subtitle: "", teachers: ["教員 太郎"], department: "09", syllabusDepartment: "09", grade: 2,
   term, slots: slots.map(([day, period]) => ({ day, period })), credits: 2, lectureType: "講義", classGroup: null, notes: [],
   campus: "船橋", room: "1431", classFormat: "対面", onlineMethod: null, objectives: "", lectureForm: "",
   evaluation: { text: "", parts: [], tags: [] }, textbooks: [], sessions: [], hasDetail: true, url: "https://example.invalid", ...extra,
+});
+
+describe("dusk campus trips", () => {
+  it("uses the published floor code without guessing unlisted halls or floor zero", () => {
+    expect(funabashiPlace("船橋", "７２１")).toMatchObject({ building: 7, floor: 2 });
+    expect(funabashiPlace("船橋", "1013")).toMatchObject({ building: 10, floor: 1 });
+    expect(funabashiPlace("船橋", "1204")).toMatchObject({ building: 12, floor: null });
+    expect(funabashiPlace("船橋", "521")).toMatchObject({ building: 5, floor: null });
+    expect(funabashiPlace("船橋", "5号館 2階 521教室")).toMatchObject({ building: 5, floor: 2 });
+    expect(funabashiPlace("駿河台", "721")).toBeNull();
+  });
+
+  it("adds both buildings' indoor travel and uses direct stairs within one hall", () => {
+    const route = { meters: 208, points: [] };
+    const from = { building: 5, floor: 2 };
+    const to = { building: 7, floor: 2 };
+    expect(campusTravel({ from, to }, route)).toEqual({ outdoors: 156, stairs: 70, indoors: 120, total: 276, minutes: 5 });
+    expect(campusTravel({ from: to, to: { building: 7, floor: 4 } }, null)).toMatchObject({ outdoors: 0, stairs: 80, minutes: 2 });
+    expect(campusTravel({ from: { building: 7, floor: 4 }, to }, null)).toMatchObject({ stairs: 60 });
+    expect(campusTravel({ from: { ...from, floor: null }, to }, route)).toBeNull();
+  });
+
+  it("keeps the grace cutoff separate from the two-minute buffer and waits for class to end", () => {
+    const at = (time: string) => Date.parse(`2026-12-02T${time}+09:00`);
+    const startsAt = at("13:20:00");
+    const recommended = arrivalTiming(startsAt, 276, at("12:54:00"));
+    expect(classTime(recommended.recommended)).toBe("13:13");
+    expect(classTime(recommended.latest)).toBe("13:30");
+    expect(recommended.status).toBe("buffered");
+    expect(arrivalTiming(startsAt, 276, at("13:18:00")).status).toBe("grace");
+    expect(arrivalTiming(startsAt, 276, at("13:25:24")).status).toBe("late");
+    expect(arrivalTiming(startsAt, 276, at("13:00:00"), at("13:21:00"))).toMatchObject({ afterClass: true, status: "grace", arrival: at("13:25:36") });
+  });
+
+  it("merges linked periods, skips unavailable dates and honors online and cancelled overrides", () => {
+    const date = "2026-12-02";
+    const session = { date, kind: "regular" as const, mode: "face" as const, no: 1, content: "" };
+    const earlier = mk("EARLY", "演習", "後期", [[3, 1], [3, 2]], { sessions: [session] });
+    const next = mk("NEXT", "講義", "後期", [[3, 3]], { room: "721", sessions: [session] });
+    const other = mk("OTHER", "休講", "後期", [[3, 4]], { sessions: [session] });
+    const anotherDay = mk("LATER", "次週", "後期", [[3, 5]], { sessions: [{ ...session, date: "2026-12-09" }] });
+    const lessons = lessonsOn([earlier, next, other, anotherDay], PERIOD_TIMES, { ["NEXT@" + date]: { online: true }, ["OTHER@" + date]: { cancel: true } }, date, 3);
+    expect(lessons.map(({ course }) => course.id)).toEqual(["EARLY", "NEXT"]);
+    expect(lessons[0]).toMatchObject({ firstPeriod: 1, lastPeriod: 2 });
+    expect(classTime(lessons[0].endsAt)).toBe("12:30");
+    expect(lessons[1]).toMatchObject({ online: true, place: null });
+    expect(currentAndNext(lessons, Date.parse(`${date}T12:54:00+09:00`))).toMatchObject({ previous: lessons[0], next: lessons[1], activeCount: 0 });
+  });
 });
 
 describe("conflicts", () => {

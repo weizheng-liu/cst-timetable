@@ -2,6 +2,7 @@
 // so the web app can list which (入学年度 × 学科) requirement files exist.
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { buildCampusMap } from "./build_campus_routes.mjs";
 
 const src = "data/requirements";
 const dst = "public/data/requirements";
@@ -16,6 +17,11 @@ if (existsSync(src)) {
 }
 writeFileSync(join(dst, "index.json"), JSON.stringify(index, null, 1));
 console.log(`requirements: ${index.length} file(s)`);
+
+const campus = buildCampusMap(JSON.parse(readFileSync("data/campus/funabashi.json", "utf8")));
+mkdirSync("public/data/campus", { recursive: true });
+writeFileSync("public/data/campus/funabashi.json", JSON.stringify(campus));
+console.log(`Funabashi: ${campus.buildings.length} buildings, ${Object.keys(campus.routes).length} routes`);
 
 // 画面写真の取り込み（OCR）用のファイルを自サイトから配る（外部の CDN に画像も通信も出さない）
 import { copyFileSync } from "node:fs";

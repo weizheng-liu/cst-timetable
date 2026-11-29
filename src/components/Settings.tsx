@@ -17,7 +17,10 @@ const ART: ThemeOpt[] = [
   { id: "blueprint", label: k("設計図"), sub: k("青焼きの製図用紙・方眼・寸法線") },
   { id: "photo", label: k("写真"), sub: k("好きな写真を背景に（端末内のみ保存）") },
 ];
-const GAME: ThemeOpt[] = [{ id: "genshin", label: k("原神"), sub: k("モンドの空・星の数で目標・元素で区分・任務で締切") }];
+const GAME: ThemeOpt[] = [
+  { id: "genshin", label: k("原神"), sub: k("モンドの空・星の数で目標・元素で区分・任務で締切") },
+  { id: "dusk", label: k("GTA 6 風・夕暮れ"), sub: k("夕焼けの時間割・船橋のミニマップ・授業までの残り時間") },
+];
 
 interface ThemeProps {
   value: Theme;
