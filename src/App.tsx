@@ -59,6 +59,7 @@ export function App() {
   const [stack, setStack] = useState<Panel[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
   const [duskMode, setDuskMode] = useState<ScheduleMode>("today");
+  const [showAllPeriods, setShowAllPeriods] = useState(false);
   const [duskPage, setDuskPage] = useState<DuskPage>("schedule");
   const [duskEdit, setDuskEdit] = useState<DuskMapEdit | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -293,7 +294,11 @@ export function App() {
   }, [genshin, gp, today, termCourses, st.targets]);
   const failedOpen = gs.failedRequired.filter((r) => !selected.some((c) => gradeKey(c.name) === gradeKey(r.name)));
 
-  const maxPeriod = Math.max(6, ...(dept?.courses ?? []).flatMap((c) => c.slots.map((s) => s.period)));
+  const maxPeriod = Math.max(6, ...allCourses.flatMap((c) => c.slots.map((s) => s.period)));
+  const lastVisiblePeriod = Math.max(4, ...Array.from(cells.keys(), (key) => Number(key.split("-")[1])));
+  const visiblePeriods = showAllPeriods ? maxPeriod : lastVisiblePeriod;
+  const hasHiddenPeriods = lastVisiblePeriod < maxPeriod;
+  const hiddenRange = lastVisiblePeriod + 1 === maxPeriod ? `${maxPeriod}` : `${lastVisiblePeriod + 1}–${maxPeriod}`;
   // 土曜は授業を入れていなければ畳んで、平日の列を広くする（ボタンで出せる）
   const satUsed = selected.some((c) => inTerm(c, view) && !isUnscheduled(c) && c.slots.some((x) => x.day === 6));
   const floating = selected.filter((c) => inTerm(c, view) && isUnscheduled(c));
@@ -428,7 +433,6 @@ export function App() {
         mode={duskMode}
         page={duskPage}
         edit={duskEdit}
-        reminders={reminders}
         onMode={setDuskMode}
         onMap={(trip) => push({ kind: "campus", trip: trip ?? undefined, fromDock: true })}
         onCourse={(lesson, day) => push({ kind: "detail", id: lesson.course.id, focus: { day, period: lesson.firstPeriod } })}
@@ -458,10 +462,15 @@ export function App() {
         </p>
       )}
 
-      {showGrid && dept && !satUsed && (
-        <button class="sat-btn" onClick={() => setSt((s) => ({ ...s, showSat: !s.showSat }))}>
-          {st.showSat ? t("土曜日をたたむ") : t("土曜日も表示")}
-        </button>
+      {showGrid && dept && (!satUsed || hasHiddenPeriods) && (
+        <div class="schedule-controls">
+          {hasHiddenPeriods && <button type="button" aria-expanded={showAllPeriods} onClick={() => setShowAllPeriods((show) => !show)}>
+            {t(showAllPeriods ? "{range} 限をたたむ" : "{range} 限を表示", { range: hiddenRange })}
+          </button>}
+          {!satUsed && <button type="button" onClick={() => setSt((s) => ({ ...s, showSat: !s.showSat }))}>
+            {st.showSat ? t("土曜日をたたむ") : t("土曜日も表示")}
+          </button>}
+        </div>
       )}
 
       {!dusk && reminders}
@@ -479,7 +488,7 @@ export function App() {
       {showGrid && (dept ? (
         <Grid
           days={days}
-          periods={maxPeriod}
+          periods={visiblePeriods}
           times={times}
           onPeriod={() => setStack([{ kind: "times" }])}
           cells={cells}
@@ -500,7 +509,7 @@ export function App() {
           }}
         />
       ) : (
-        <GridSkeleton days={days} periods={6} />
+        <GridSkeleton days={days} periods={visiblePeriods} />
       ))}
 
       {floating.length > 0 && (
@@ -514,6 +523,8 @@ export function App() {
           ))}
         </div>
       )}
+
+      {dusk && reminders}
 
       {groupConflicts(termConflicts).map((g) => (
         <div key={g.key} class="note" role="status">
@@ -1269,7 +1280,6 @@ function groupConflicts(cs: { day: number; period: number; courses: Course[] }[]
 type Toast = { msg: string; undo?: () => void; moved?: string };
 const EN_DAY = ["MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-/** 下部の学分栏：1 目盛 = 10 単位の物差し。修得済は墨、全学年の計画は緋 */
 function CreditBar({ planned, earned, total, onOpen }: { planned: number; earned: number; total: number | null; onOpen: () => void }) {
   const T = total ?? 0;
   const left = T ? Math.max(0, T - earned - planned) : 0;
@@ -1278,43 +1288,17 @@ function CreditBar({ planned, earned, total, onOpen }: { planned: number; earned
   const p = Math.min(100 - e, pct(planned));
   return (
     <footer class="creditbar">
-      <button class="creditbar-in" onClick={onOpen} aria-label={t("単位と卒業要件を開く")}>
-        <span class="cb-line">
-          <span>
-            {t("取得予定")} <b class="num is-plan">{planned}</b>
-            {T ? (
-              <>
-                {" "}/ {t("卒業まで残り")} <b class="num">{left}</b> {t("単位")}
-              </>
-            ) : (
-              " " + t("単位")
-            )}
-          </span>
-          <span class="cb-more">{t("詳細")}</span>
+      <button class="creditbar-in" onClick={onOpen} aria-label={t("単位と卒業要件を開く")} aria-describedby="credit-summary">
+        <span class="cb-line" id="credit-summary">
+          <span>{t("取得予定")} <b class="num is-plan">{planned}</b>{!T && ` ${t("単位")}`}</span>
+          {!!T && <span>{t("卒業まで残り")} <b class="num">{left}</b> {t("単位")}</span>}
         </span>
+        <span class="cb-more" aria-hidden="true">{t("詳細")}</span>
         {T > 0 && (
-          <>
-            <span class="ruler" style={{ "--tick": `${(10 / T) * 100}%` }} role="img" aria-label={t("修得済{e}単位、4年計画{p}単位、残り{l}単位", { e: earned, p: planned, l: left })}>
-              <i class="ruler-done" style={{ width: `${e}%` }} />
-              <i class="ruler-plan" style={{ width: `${p}%` }} />
-            </span>
-            <span class="scale num" aria-hidden="true">
-              {/* 修得済の段が短いと注記どうしが重なるので、そのときは左端に 1 つにまとめる */}
-              {e >= 22 ? (
-                <>
-                  <span style={{ left: 0 }}>0</span>
-                  <span style={{ right: `${100 - e}%`, paddingRight: 4 }}>{t("修得済")} {earned}</span>
-                  <span class="is-plan" style={{ left: `${e}%`, paddingLeft: 4 }}>{t("計画")} {planned}</span>
-                </>
-              ) : (
-                <span style={{ left: 0 }}>
-                  {earned > 0 && `${t("修得済")} ${earned} · `}
-                  <span class="is-plan" style={{ position: "static" }}>{t("計画")} {planned}</span>
-                </span>
-              )}
-              <span style={{ right: 0 }}>{t("卒業")} {T}</span>
-            </span>
-          </>
+          <span class="credit-track" aria-hidden="true">
+            <i class="credit-earned" style={{ width: `${e}%` }} />
+            <i class="credit-planned" style={{ width: `${p}%` }} />
+          </span>
         )}
       </button>
     </footer>

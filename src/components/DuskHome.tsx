@@ -1,5 +1,4 @@
 import { ArrowUpRight, CalendarDays, ClipboardList, GraduationCap, MapPin } from "lucide-preact";
-import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
 import { tokyoToday, tokyoWeekday, type Marks } from "../lib/alerts";
 import { campusRoute, campusTravel, outdoorMinutes, type CampusPlan } from "../lib/campus";
@@ -21,7 +20,6 @@ interface Props {
   mode: ScheduleMode;
   page: DuskPage;
   edit: DuskMapEdit | null;
-  reminders: ComponentChildren;
   onMode: (mode: ScheduleMode) => void;
   onMap: (trip: CampusTrip | null) => void;
   onCourse: (lesson: DuskLesson, day: number) => void;
@@ -30,7 +28,7 @@ interface Props {
 
 const EMPTY_PLAN: CampusPlan = { from: null, to: null };
 
-export function DuskHome({ courses, times, marks, activePlan, mode, page, edit, reminders, onMode, onMap, onCourse, onPage }: Props) {
+export function DuskHome({ courses, times, marks, activePlan, mode, page, edit, onMode, onMap, onCourse, onPage }: Props) {
   const now = useDuskClock();
   const date = tokyoToday(new Date(now));
   const day = tokyoWeekday(new Date(now));
@@ -78,7 +76,6 @@ export function DuskHome({ courses, times, marks, activePlan, mode, page, edit, 
           ) : <p class="dusk-empty">{t(!activePlan ? "現在の学年で授業の残り時間を表示します。" : lessons.length ? "今日の授業は終了しました。" : "今日の授業はありません。")}</p>}
           {current && next && <p class="dusk-following"><span>{t("次の授業")} {classTime(next.startsAt)} · {next.course.name}</span><b class="num" role="timer">{t("開始まで")} {remaining(next.startsAt - now)}</b></p>}
           {activeCount > 1 && <p class="dusk-empty">{t("同じ時間に複数の授業があります。")}</p>}
-          {reminders}
           {!!lessons.length && <ol class="dusk-agenda">
             {lessons.map((lesson) => <li key={`${lesson.course.id}:${lesson.startsAt}`}>
               <button class={lesson === focus ? "active" : ""} type="button" onClick={() => onCourse(lesson, day)}>
@@ -89,7 +86,6 @@ export function DuskHome({ courses, times, marks, activePlan, mode, page, edit, 
           </ol>}
         </section>
       )}
-      {page === "schedule" && mode === "week" && reminders}
       <footer class="dusk-dock">
         <div class="dusk-dock-in">
           <div class="dusk-map-row">
