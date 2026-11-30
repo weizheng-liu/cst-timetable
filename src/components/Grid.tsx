@@ -147,7 +147,7 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
             </span>
           )}
           <small class="meta">
-            {room && <span class="cell-room num">{room}</span>}
+            {room && <span class="cell-room">{room}</span>}
             {must && <b class="must">{t("必")}</b>}
             {(() => {
               const f = focusOf?.(c);
