@@ -1,5 +1,5 @@
-import { t, tv } from "../lib/i18n";
-import { useMemo, useState } from "preact/hooks";
+import { dayName, t, tv } from "../lib/i18n";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { KINDS, buildCatalog, type Kind } from "../lib/catalog";
 import { electronicsFieldOf } from "../lib/electronics-fields";
 import { normName } from "../lib/credits";
@@ -42,8 +42,14 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
   const [choices, setChoices] = useState<Course[]>([]);
   const [freeOnly, setFreeOnly] = useState(false);
   const [lastPick, setLastPick] = useState<{ course: Course; previous?: Course } | null>(null);
+  const results = useRef<HTMLDivElement>(null);
   const current = active ? entries.get(active) ?? null : null;
   const kinds = KINDS.filter((k) => cat.get(k.id)!.length);
+  const slotTitle = slot ? t("{day}曜 {p}限", { day: dayName(slot.day), p: slot.period }) : "";
+
+  useLayoutEffect(() => {
+    if (results.current) results.current.scrollTop = 0;
+  }, [slot?.day, slot?.period, only, freeOnly]);
 
   function preview(key: string) {
     setActive(key);
@@ -83,7 +89,7 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
   }
 
   return (
-    <div class="course-planner">
+    <div class="course-planner" data-sheet-drag-ignore>
       <div class="planner-pinned" data-sheet-drag-ignore>
         <div class="planner-status">
           <b>{current?.name ?? t("科目を選ぶか、空きマスをタップ")}</b>
@@ -93,7 +99,7 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
         </div>
         <div class="planner-board-scroll">
           <CatalogTimetable entry={current} sections={sections} selected={scheduled} selectedIds={selectedIds}
-            cells={cells} times={times} view={view} movingId={movingId} onMoving={(id) => {
+            cells={cells} times={times} view={view} slot={slot} movingId={movingId} onMoving={(id) => {
               setMovingId(id); setChoices([]);
               const course = selected.find((c) => c.id === id);
               if (course) setActive(normName(course.name));
@@ -103,47 +109,48 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
         </div>
         {choices.length > 0 && <div class="planner-choices" aria-label={t("クラスを選択")}>{choices.map(sectionButton)}</div>}
         <div class="planner-legend"><span class="free">{t("選べる時間")}</span><span class="conflict">{t("時間が重複")}</span><span>{t("選択済みの別科目")}</span></div>
+        <div class="planner-filters">
+          <label><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.currentTarget.checked)} />{t("重複しないクラスのみ")}</label>
+          {slot && <button type="button" class="planner-slot-filter" aria-label={`${slotTitle} · ${t("クリア")}`} onClick={() => setSlot(null)}><b>{slotTitle}</b><span aria-hidden="true">×</span></button>}
+        </div>
       </div>
-
-      <div class="planner-filters">
-        <label><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.currentTarget.checked)} />{t("重複しないクラスのみ")}</label>
-        {slot && <button type="button" onClick={() => setSlot(null)}>{slotLabel([slot])} ×</button>}
+      <div ref={results} class="planner-results">
+        <div class="chips cat-chips" role="tablist" aria-label={t("区分で絞り込み")}>
+          <button role="tab" aria-selected={only === "all"} class={"chip " + (only === "all" ? "on" : "")} onClick={() => setOnly("all")}>{t("すべて")}</button>
+          {kinds.map((k) => <button key={k.id} role="tab" aria-selected={only === k.id} class={"chip kchip t-" + k.tone + (only === k.id ? " on" : "")} onClick={() => setOnly(k.id)}>
+            <i class="kmark" aria-hidden="true">{tv(k.mark)}</i>{tv(k.label)}
+          </button>)}
+        </div>
+        {kinds.filter((k) => only === "all" || only === k.id).map((k) => {
+          const list = cat.get(k.id)!.filter((entry) => entry.sections.some(matches));
+          if (!list.length) return null;
+          return <section key={k.id} class={"cat-sec t-" + k.tone}>
+            <h3 class="cat-h"><i class="kmark" aria-hidden="true">{tv(k.mark)}</i>{tv(k.label)}<span class="num">{t("{n}科目", { n: list.length })}</span></h3>
+            <ul class="cat-list">{list.map((entry) => {
+              const chosen = entry.sections.find((c) => selectedIds.has(c.id));
+              return <li key={entry.key} class={["cat-item", chosen && "has-on", active === entry.key && "planner-active", isPassed(entry.sections[0]) && "passed"].filter(Boolean).join(" ")}>
+                <div class="cat-top">
+                  <button type="button" class="cat-name" aria-pressed={active === entry.key} onClick={() => preview(entry.key)}>
+                    <b>{entry.name}</b>
+                    <span class="cat-meta"><em class="num">{entry.credits}</em>{t("単位")}
+                      {department === "09" && <span class="cat-field">{t(electronicsFieldOf(entry.name))}</span>}
+                      {entry.tag && entry.tag !== k.label && <> · {tv(entry.tag)}</>}
+                      {chosen && <span>{t("選択中")}</span>}
+                      {isPassed(entry.sections[0]) && <span>{t("修得済")}</span>}
+                    </span>
+                  </button>
+                  {chosen && <button type="button" class="planner-pick" aria-label={`${t("外す")} ${entry.name}`} onClick={() => pick(chosen)}>{t("外す")}</button>}
+                  <button type="button" class="cat-details" onClick={() => onOpen(chosen ?? entry.sections[0])}>{t("詳細")}</button>
+                  <TargetPick size="sm" value={targetOf(entry.sections[0])} onChange={(g) => onTarget(entry.sections[0], g)} label={t("{name} の目標評価", { name: entry.name })} />
+                </div>
+                {active === entry.key && entry.sections.some((c) => isUnscheduled(c) && matches(c)) &&
+                  <div class="planner-sections">{entry.sections.filter((c) => isUnscheduled(c) && matches(c)).map(sectionButton)}</div>}
+              </li>;
+            })}</ul>
+          </section>;
+        })}
+        {![...entries.values()].some((entry) => entry.sections.some(matches) && (only === "all" || only === entry.kind)) && <p class="muted">{t("この条件の科目はありません。")}</p>}
       </div>
-      <div class="chips cat-chips" role="tablist" aria-label={t("区分で絞り込み")}>
-        <button role="tab" aria-selected={only === "all"} class={"chip " + (only === "all" ? "on" : "")} onClick={() => setOnly("all")}>{t("すべて")}</button>
-        {kinds.map((k) => <button key={k.id} role="tab" aria-selected={only === k.id} class={"chip kchip t-" + k.tone + (only === k.id ? " on" : "")} onClick={() => setOnly(k.id)}>
-          <i class="kmark" aria-hidden="true">{tv(k.mark)}</i>{tv(k.label)}
-        </button>)}
-      </div>
-      {kinds.filter((k) => only === "all" || only === k.id).map((k) => {
-        const list = cat.get(k.id)!.filter((entry) => entry.sections.some(matches));
-        if (!list.length) return null;
-        return <section key={k.id} class={"cat-sec t-" + k.tone}>
-          <h3 class="cat-h"><i class="kmark" aria-hidden="true">{tv(k.mark)}</i>{tv(k.label)}<span class="num">{t("{n}科目", { n: list.length })}</span></h3>
-          <ul class="cat-list">{list.map((entry) => {
-            const chosen = entry.sections.find((c) => selectedIds.has(c.id));
-            return <li key={entry.key} class={["cat-item", chosen && "has-on", active === entry.key && "planner-active", isPassed(entry.sections[0]) && "passed"].filter(Boolean).join(" ")}>
-              <div class="cat-top">
-                <button type="button" class="cat-name" aria-pressed={active === entry.key} onClick={() => preview(entry.key)}>
-                  <b>{entry.name}</b>
-                  <span class="cat-meta"><em class="num">{entry.credits}</em>{t("単位")}
-                    {department === "09" && <span class="cat-field">{t(electronicsFieldOf(entry.name))}</span>}
-                    {entry.tag && entry.tag !== k.label && <> · {tv(entry.tag)}</>}
-                    {chosen && <span>{t("選択中")}</span>}
-                    {isPassed(entry.sections[0]) && <span>{t("修得済")}</span>}
-                  </span>
-                </button>
-                {chosen && <button type="button" class="planner-pick" aria-label={`${t("外す")} ${entry.name}`} onClick={() => pick(chosen)}>{t("外す")}</button>}
-                <button type="button" class="cat-details" onClick={() => onOpen(chosen ?? entry.sections[0])}>{t("詳細")}</button>
-                <TargetPick size="sm" value={targetOf(entry.sections[0])} onChange={(g) => onTarget(entry.sections[0], g)} label={t("{name} の目標評価", { name: entry.name })} />
-              </div>
-              {active === entry.key && entry.sections.some((c) => isUnscheduled(c) && matches(c)) &&
-                <div class="planner-sections">{entry.sections.filter((c) => isUnscheduled(c) && matches(c)).map(sectionButton)}</div>}
-            </li>;
-          })}</ul>
-        </section>;
-      })}
-      {![...entries.values()].some((entry) => entry.sections.some(matches) && (only === "all" || only === entry.kind)) && <p class="muted">{t("この条件の科目はありません。")}</p>}
     </div>
   );
 }
