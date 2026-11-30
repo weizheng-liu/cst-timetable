@@ -159,8 +159,11 @@ export function App() {
   const allCourses = useMemo(() => {
     const own = dept?.courses ?? [];
     const ids = new Set(own.map((c) => c.id));
-    return [...own, ...common.filter((c) => !ids.has(c.id)), ...st.custom.map(customToCourse)];
-  }, [dept, common, st.custom]);
+    return [...own, ...common.filter((c) => !ids.has(c.id))].map((c) => {
+      const room = st.rooms[`${index?.year}:${c.id}`] ?? (c.department === "09" && normName(c.name) === "電子工学実験II" ? "403" : c.room);
+      return room === c.room ? c : { ...c, room };
+    }).concat(st.custom.map(customToCourse));
+  }, [dept, common, st.custom, st.rooms, index?.year]);
   // 4 年計画：表示中の学年（在籍学年とは別に 1〜4 年を切り替えられる）
   const viewGrade = viewGradeOf(st);
   const nowGrade = profile?.grade ?? 1;
@@ -329,6 +332,16 @@ export function App() {
         return !other || !sameSubject(other);
       });
       return { ...s, selected: current ? keep : [...keep, course.id], dataYear: index?.year ?? s.dataYear };
+    });
+  }
+
+  function setCourseRoom(id: string, room: string | null) {
+    setSt((s) => {
+      const rooms = { ...s.rooms };
+      const key = `${index?.year}:${id}`;
+      if (room === null) delete rooms[key];
+      else rooms[key] = room;
+      return { ...s, rooms };
     });
   }
 
@@ -880,7 +893,7 @@ export function App() {
               },
             }
           : null;
-        return <CourseDetail chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} emph={emphOf(c)} onEmph={(e) => setEmph(c, e)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} onCampusMap={hall ? () => push({ kind: "campus", destination: hall, place: funabashiPlace(c.campus, roomOf(c)) ?? undefined }) : undefined} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
+        return <CourseDetail onRoom={(room) => setCourseRoom(c.id, room)} chara={chara} goal={targetOf(c)} onGoal={(g) => setTarget(c, g)} emph={emphOf(c)} onEmph={(e) => setEmph(c, e)} rotation={st.rotation} onRotation={(v) => setSt((x) => ({ ...x, rotation: { ...x.rotation, [c.id]: v } }))} focus={!!fc && viewGrade === nowGrade} onOthers={fc ? () => push({ kind: "slot", day: fc.day, period: fc.period }) : undefined} c={c} status={statusOf(c)} on={st.selected.includes(c.id)} req={reqOf(c)} clash={clashesWith(c, selected)} onToggle={toggle} onCampusMap={hall ? () => push({ kind: "campus", destination: hall, place: funabashiPlace(c.campus, roomOf(c)) ?? undefined }) : undefined} marks={st.marks} onMark={(s, what) => setSt((x) => ({ ...x, marks: toggleMark(x.marks, c, s, what) }))} onNote={(s, t) => setSt((x) => ({ ...x, marks: setNote(x.marks, c, s, t) }))} />;
       }
       case "campus": {
         const key = top.trip?.key ?? "";

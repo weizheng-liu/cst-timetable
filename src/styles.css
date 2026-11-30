@@ -852,7 +852,20 @@ button.tag.fail { cursor: pointer; }
 .catalog-slot.is-conflict { border-color: var(--conflict); box-shadow: inset 2px 0 var(--conflict); }
 .catalog-slot.is-conflict .catalog-slot-icon { color: var(--conflict-ink); }
 .cat-legend .is-away, .catalog-slot.is-away { border-style: dashed; }
-.catalog-slot.is-target { background: var(--online-bg); border-color: var(--online); color: var(--online-ink); outline: 1px solid currentColor; }
+.catalog-slot.is-target { background: #ddf3e5; border-color: #287a44; color: #185b31; }
+.catalog-slot.is-linked-before { border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: -3px; padding-bottom: 3px; }
+.catalog-slot.is-linked-after { border-top-left-radius: 0; border-top-right-radius: 0; }
+.catalog-slot.is-target-conflict { background: #ffe5e3; border-color: #bd3939; color: #932727; outline: 1px solid currentColor; }
+.catalog-slot.is-blocked { cursor: not-allowed; }
+.catalog-slot.is-moving { opacity: .5; }
+.catalog-week td[rowspan] > .catalog-slot.is-linked { height: 100%; min-height: 70px; display: flex; flex-direction: column; }
+.catalog-slot.is-linked .catalog-slot-pick { flex: 1; }
+.catalog-linked-range { display: block; font-size: 9px; line-height: 12px; }
+.catalog-drag-ghost { position: fixed; z-index: 100; inset: 0 auto auto 0; padding: 5px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); border: 2px solid var(--accent); box-shadow: 0 6px 16px #0004; pointer-events: none; will-change: transform; animation: drag-lift .12s ease-out; overflow: hidden; font-size: 11px; }
+@keyframes drag-lift { from { opacity: .5; scale: .95; } to { opacity: .95; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .catalog-drag-ghost { animation: none; } }
+.room-editor { display: inline-flex; align-items: center; gap: 5px; margin: 4px 6px; }
+.room-editor input { width: 100px; max-width: 100%; padding: 5px 7px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: var(--radius-sm); font: inherit; }
 .catalog-slot.is-hovered, .catalog-slot.is-moving { outline: 2px solid currentColor; outline-offset: -2px; }
 .catalog-unplaced { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 5px; margin: 4px 0; }
 .catalog-unplaced .catalog-slot { margin: 0; }

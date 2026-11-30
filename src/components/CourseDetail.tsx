@@ -19,6 +19,7 @@ interface Props {
   clash: Course[];
   status?: Eligible;
   onToggle: (c: Course) => void;
+  onRoom: (room: string | null) => void;
   onCampusMap?: () => void;
   marks?: Marks;
   onMark?: (s: Session, what: Flag) => void;
@@ -39,7 +40,7 @@ interface Props {
 
 const md = dateLabel;
 
-export function CourseDetail({ c, on, req, clash, status, onToggle, onCampusMap, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal, emph, onEmph, chara }: Props) {
+export function CourseDetail({ c, on, req, clash, status, onToggle, onRoom, onCampusMap, marks = {}, onMark, onNote, focus, onOthers, rotation, onRotation, goal, onGoal, emph, onEmph, chara }: Props) {
   const { parts, complete } = evalParts(c);
   const sum = parts.reduce((s, p) => s + p.percent, 0) || 1;
   const regular = c.sessions.filter((s) => s.kind === "regular");
@@ -190,7 +191,8 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, onCampusMap,
           {tv(c.classFormat)}
           {c.onlineMethod ? `（${c.onlineMethod}）` : ""}
           {c.campus ? ` · ${c.campus}` : ""}
-          {roomOf(c) ? ` · ${t("教室")} ${roomOf(c)}` : ` · ${t("教室未定")}`}
+          <label class="room-editor"><span>{t("教室")}</span><input key={`${c.id}:${c.room}`} aria-label={t("教室を編集")} placeholder={t("教室未定")} defaultValue={roomOf(c) ?? ""} maxLength={20} onChange={(e) => onRoom(e.currentTarget.value.trim())} /></label>
+          <button type="button" class="tr-mini" onClick={() => onRoom(null)}>{t("教室を元に戻す")}</button>
           {onCampusMap && <button type="button" class="campus-link" onClick={onCampusMap}><MapPin size={14} aria-hidden="true" />{t("船橋キャンパスマップ")}</button>}
         </dd>
         <dt>{t("時間割CD")}</dt>

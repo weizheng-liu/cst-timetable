@@ -23,6 +23,7 @@ export interface SavedState {
   view: "前期" | "後期";
   earned: Record<string, number>; // already-earned credits per requirement group (optional)
   periodTimes: Record<string, [string, string]>; // user overrides of 時限の開始・終了 ("1": ["09:00","10:40"])
+  rooms: Record<string, string>; // Academic year and section ID -> locally edited classroom.
   theme: Theme;
   duskBackground: DuskBackground;
   showSat: boolean; // 土曜の列を常に出す（土曜に授業があれば自動で出る）
@@ -43,7 +44,7 @@ export const THEMES: Theme[] = ["system", "light", "dark", "sepia", "blueprint",
 
 const KEY = "cst-timetable:v1";
 
-export const emptyState = (): SavedState => ({ version: 1, profile: null, dataYear: null, selected: [], plans: {}, planGrade: null, view: defaultView(), earned: {}, periodTimes: {}, theme: "system", duskBackground: "sunset", showSat: false, marks: {}, grades: {}, lang: detectLang(), rotation: {}, custom: [], targets: {}, emph: {}, photoDim: 0.55 });
+export const emptyState = (): SavedState => ({ version: 1, profile: null, dataYear: null, selected: [], plans: {}, planGrade: null, view: defaultView(), earned: {}, periodTimes: {}, rooms: {}, theme: "system", duskBackground: "sunset", showSat: false, marks: {}, grades: {}, lang: detectLang(), rotation: {}, custom: [], targets: {}, emph: {}, photoDim: 0.55 });
 
 export function defaultView(d = new Date()): "前期" | "後期" {
   const m = d.getMonth() + 1;
@@ -122,6 +123,9 @@ export function sanitize(x: any): SavedState {
     view: x.view === "後期" ? "後期" : x.view === "前期" ? "前期" : base.view,
     earned,
     periodTimes,
+    rooms: Object.fromEntries(Object.entries(x.rooms && typeof x.rooms === "object" ? x.rooms : {})
+      .filter(([key, value]) => /^\d{4}:[0-9A-Za-z]{1,12}$/.test(key) && typeof value === "string" && value.length <= 20)
+      .slice(0, 600).map(([key, value]) => [key, String(value)])),
     theme: THEMES.includes(x.theme) ? x.theme : "system",
     duskBackground: duskBackground(x.duskBackground).id,
     showSat: x.showSat === true,
