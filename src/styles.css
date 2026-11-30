@@ -818,6 +818,7 @@ button.tag.fail { cursor: pointer; }
 .cat-details { color: var(--accent-text); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .cat-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-3); }
 .cat-meta em { font-style: normal; color: var(--ink-2); font-weight: 600; }
+.cat-field { padding: 1px 4px; border-radius: var(--radius-xs); background: var(--fill); color: var(--ink-2); font-size: 10px; line-height: 12px; white-space: nowrap; }
 .tag.pass { background: var(--fill); color: var(--ink-2); padding: 1px 6px; }
 .campus.away { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .cat-guide { margin: 0 0 6px; color: var(--ink-2); font-size: 12px; }

@@ -938,6 +938,7 @@ export function App() {
         return (
           <CatalogPanel
             courses={catalogCourses}
+            department={profile?.dept}
             req={req}
             reqOf={reqOf}
             selected={selected}
