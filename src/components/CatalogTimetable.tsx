@@ -1,7 +1,7 @@
 import { AlertTriangle, Check, GripHorizontal } from "lucide-preact";
 import type { JSX } from "preact";
 import { createPortal, memo } from "preact/compat";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Entry } from "../lib/catalog";
 import { normName } from "../lib/credits";
 import { dayName, t } from "../lib/i18n";
@@ -17,6 +17,7 @@ interface Props {
   cells: Map<string, Course[]>;
   times: PeriodTimes;
   view: "前期" | "後期";
+  slot: { day: number; period: number } | null;
   movingId: string | null;
   onMoving: (id: string | null) => void;
   onPreview: (course: Course) => void;
@@ -43,7 +44,7 @@ interface Drag {
 }
 
 export const CatalogTimetable = memo(function CatalogTimetable({
-  entry, sections, selected, selectedIds, cells, times, view, movingId, onMoving, onMove, onToggle, onPreview, onChoose, onSlot,
+  entry, sections, selected, selectedIds, cells, times, view, slot, movingId, onMoving, onMove, onToggle, onPreview, onChoose, onSlot,
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -56,10 +57,11 @@ export const CatalogTimetable = memo(function CatalogTimetable({
     : (entry?.sections ?? []).filter((c) => !selectedIds.has(c.id) && c.slots.length && !isUnscheduled(c));
   const targets = new Map(alternatives.map((c) => [c.id, c]));
   const moves = buildCells(alternatives, view);
+  const offered = useMemo(() => buildCells([...sections.values()].flat(), view), [sections, view]);
 
   const periods = new Set<number>([1, 2, 3, 4]);
   let saturday = false;
-  for (const key of [...cells.keys(), ...moves.keys()]) {
+  for (const key of [...cells.keys(), ...offered.keys()]) {
     const [day, period] = key.split("-").map(Number);
     for (let p = 1; p <= period; p++) periods.add(p);
     if (day === 6) saturday = true;
@@ -185,12 +187,6 @@ export const CatalogTimetable = memo(function CatalogTimetable({
 
   return (
     <div ref={root} class="catalog-timetable">
-      {moving && <div class="catalog-move-info">
-        <span role="status">{targets.size
-          ? t("{name}：緑は空き、赤は重複", { name: moving.name })
-          : t("{name}：重複しない移動先がありません", { name: moving.name })}</span>
-        <button type="button" onClick={() => setMoving(null)}>{t("キャンセル")}</button>
-      </div>}
       {periods.size > 0 && (
         <table class="catalog-week" aria-label={t("予選の時間割")}>
           <thead>
@@ -219,9 +215,10 @@ export const CatalogTimetable = memo(function CatalogTimetable({
                   const candidates = moves.get(key) ?? [];
                   const collision = candidates.some((c) => here.some((s) => s.id !== moving?.id && normName(s.name) !== normName(c.name)));
                   const label = t("{day}曜 {p}限", { day: dayName(i + 1), p: period });
-                  return <td key={i + 1} rowSpan={span} class={(candidates.length ? collision ? "planner-option is-option-conflict" : "planner-option is-option-free" : "") + (candidates.some((c) => c.id === hovered) ? " is-hovered" : "")}
+                  const slotSelected = slot?.day === i + 1 && slot.period >= period && slot.period < period + span;
+                  return <td key={i + 1} rowSpan={span} class={(candidates.length ? collision ? "planner-option is-option-conflict" : "planner-option is-option-free" : "") + (candidates.some((c) => c.id === hovered) ? " is-hovered" : "") + (slotSelected ? " is-slot-selected" : "")}
                     data-catalog-drop={moving && candidates.length === 1 ? candidates[0].id : undefined} data-day={i + 1} data-period={period}>
-                    <button type="button" class="planner-cell" aria-label={`${label} ${candidates.length ? t(collision ? "時間が重複" : "選べる時間") : t("この時間の科目を探す")}`} onClick={() => chooseSlot(i + 1, period)} />
+                    <button type="button" class="planner-cell" aria-pressed={slotSelected} aria-label={`${label} ${candidates.length ? t(collision ? "時間が重複" : "選べる時間") : t("この時間の科目を探す")}`} onClick={() => chooseSlot(i + 1, period)} />
                     {here.map((c) => card(c, i + 1, period, span))}
                   </td>;
                 })}
@@ -230,6 +227,12 @@ export const CatalogTimetable = memo(function CatalogTimetable({
           </tbody>
         </table>
       )}
+      {moving && <div class="catalog-move-info">
+        <span role="status">{targets.size
+          ? t("{name}：緑は空き、赤は重複", { name: moving.name })
+          : t("{name}：重複しない移動先がありません", { name: moving.name })}</span>
+        <button type="button" onClick={() => setMoving(null)}>{t("キャンセル")}</button>
+      </div>}
       {ghost && createPortal(<div ref={ghostRef} class="catalog-drag-ghost" style={{ width: ghost.width, height: ghost.height, transform: `translate3d(${ghost.x}px, ${ghost.y}px, 0)` }}><b>{ghost.name}</b></div>, document.body)}
     </div>
   );
