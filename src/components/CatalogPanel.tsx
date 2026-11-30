@@ -5,7 +5,7 @@ import { electronicsFieldOf } from "../lib/electronics-fields";
 import { normName } from "../lib/credits";
 import { roomOf } from "../lib/data";
 import { slotLabel, type PeriodTimes } from "../lib/periods";
-import { clashesWith, isUnscheduled } from "../lib/schedule";
+import { clashesWith, inTerm, isUnscheduled, termsOverlap } from "../lib/schedule";
 import type { Letter } from "../lib/strategy";
 import { CatalogTimetable } from "./CatalogTimetable";
 import { TargetPick } from "./Target";
@@ -43,13 +43,32 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
   const [freeOnly, setFreeOnly] = useState(false);
   const [lastPick, setLastPick] = useState<{ course: Course; previous?: Course } | null>(null);
   const results = useRef<HTMLDivElement>(null);
+  const focusFromGrid = useRef(false);
   const current = active ? entries.get(active) ?? null : null;
+  const selectedPreview = selected.find((c) => c.id === movingId) ?? selected.find((c) => normName(c.name) === active && inTerm(c, view));
+  const previewCourse = selectedPreview ?? current?.sections[0];
   const kinds = KINDS.filter((k) => cat.get(k.id)!.length);
   const slotTitle = slot ? t("{day}曜 {p}限", { day: dayName(slot.day), p: slot.period }) : "";
 
   useLayoutEffect(() => {
     if (results.current) results.current.scrollTop = 0;
   }, [slot?.day, slot?.period, only, freeOnly]);
+
+  useLayoutEffect(() => {
+    if (!focusFromGrid.current || !results.current) return;
+    focusFromGrid.current = false;
+    const item = results.current.querySelector<HTMLElement>(".planner-active");
+    if (item) results.current.scrollTop += item.getBoundingClientRect().top - results.current.getBoundingClientRect().top;
+  });
+
+  function editFromGrid(course: Course) {
+    focusFromGrid.current = true;
+    setSlot(null);
+    setOnly("all");
+    setFreeOnly(false);
+    setActive(normName(course.name));
+    setChoices([]);
+  }
 
   function preview(key: string) {
     setActive(key);
@@ -63,8 +82,9 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
 
   function pick(course: Course) {
     if (!selectedIds.has(course.id) && blocked(course)) return;
-    setLastPick({ course, previous: selected.find((c) => normName(c.name) === normName(course.name)) });
+    setLastPick({ course, previous: selectedIds.has(course.id) ? course : selected.find((c) => normName(c.name) === normName(course.name) && termsOverlap(c.term, course.term)) });
     onToggle(course);
+    if (selectedIds.has(course.id) && movingId === course.id) setMovingId(null);
     setChoices([]);
   }
 
@@ -92,8 +112,9 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
     <div class="course-planner" data-sheet-drag-ignore>
       <div class="planner-pinned" data-sheet-drag-ignore>
         <div class="planner-status">
-          <b>{current?.name ?? t("科目を選ぶか、空きマスをタップ")}</b>
-          {current && <button type="button" onClick={() => onOpen(current.sections.find((c) => selectedIds.has(c.id)) ?? current.sections[0])}>{t("詳細")}</button>}
+          <b>{previewCourse?.name ?? t("科目を選ぶか、空きマスをタップ")}</b>
+          {selectedPreview && <button type="button" aria-label={`${t("外す")} ${selectedPreview.name}`} onClick={() => pick(selectedPreview)}>{t("外す")}</button>}
+          {previewCourse && <button type="button" onClick={() => onOpen(previewCourse)}>{t("詳細")}</button>}
           {lastPick && <button type="button" onClick={() => { onToggle(lastPick.previous ?? lastPick.course); setLastPick(null); }}>{t("元に戻す")}</button>}
           {(active || slot) && <button type="button" onClick={() => { setActive(null); setMovingId(null); setSlot(null); setChoices([]); }}>{t("クリア")}</button>}
         </div>
@@ -102,9 +123,9 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
             cells={cells} times={times} view={view} slot={slot} movingId={movingId} onMoving={(id) => {
               setMovingId(id); setChoices([]);
               const course = selected.find((c) => c.id === id);
-              if (course) setActive(normName(course.name));
+              if (course) editFromGrid(course);
             }}
-            onMove={move} onToggle={pick} onPreview={(c) => { if (entries.has(normName(c.name))) setActive(normName(c.name)); else onOpen(c); setChoices([]); }}
+            onMove={move} onToggle={pick} onPreview={editFromGrid}
             onChoose={setChoices} onSlot={(day, period) => { setSlot({ day, period }); setOnly("all"); setActive(null); setMovingId(null); setChoices([]); }} />
         </div>
         {choices.length > 0 && <div class="planner-choices" aria-label={t("クラスを選択")}>{choices.map(sectionButton)}</div>}
