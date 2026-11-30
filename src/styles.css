@@ -892,7 +892,6 @@ button.tag.fail { cursor: pointer; }
 .course-planner .cat-name { flex: 1; min-height: 36px; }
 .course-planner .cat-details { min-height: 32px; padding: 0 3px; }
 .planner-active { background: var(--accent-soft); border-radius: var(--radius-sm); }
-.planner-course-times { color: var(--ink-2); font-size: 11px; line-height: 15px; }
 .planner-section { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 11px; }
 .planner-section > span { flex: 1; min-width: 0; }
 .planner-section small { display: block; color: var(--ink-2); font-size: 10px; overflow-wrap: anywhere; }

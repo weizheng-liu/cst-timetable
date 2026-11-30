@@ -133,12 +133,12 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
                     {isPassed(entry.sections[0]) && <span>{t("修得済")}</span>}
                   </span>
                 </button>
+                {chosen && <button type="button" class="planner-pick" aria-label={`${t("外す")} ${entry.name}`} onClick={() => pick(chosen)}>{t("外す")}</button>}
                 <button type="button" class="cat-details" onClick={() => onOpen(chosen ?? entry.sections[0])}>{t("詳細")}</button>
                 <TargetPick size="sm" value={targetOf(entry.sections[0])} onChange={(g) => onTarget(entry.sections[0], g)} label={t("{name} の目標評価", { name: entry.name })} />
               </div>
-              {active === entry.key
-                ? <div class="planner-sections">{entry.sections.filter(matches).map(sectionButton)}</div>
-                : <small class="planner-course-times">{[...new Set(entry.sections.filter(matches).map((c) => isUnscheduled(c) ? t("集中・時間外") : slotLabel(c.slots)))].join(" · ")}</small>}
+              {active === entry.key && entry.sections.some((c) => isUnscheduled(c) && matches(c)) &&
+                <div class="planner-sections">{entry.sections.filter((c) => isUnscheduled(c) && matches(c)).map(sectionButton)}</div>}
             </li>;
           })}</ul>
         </section>;
