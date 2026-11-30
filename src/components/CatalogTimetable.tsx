@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, GripHorizontal, Trash2 } from "lucide-preact";
+import { AlertTriangle, Check, Trash2 } from "lucide-preact";
 import type { JSX } from "preact";
 import { createPortal, memo } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -36,7 +36,6 @@ interface Drag {
   startY: number;
   wasMoving: boolean;
   moved: boolean;
-  scroll: HTMLElement | null;
   frame: number;
   width: number;
   height: number;
@@ -95,13 +94,6 @@ export const CatalogTimetable = memo(function CatalogTimetable({
     if (!active) return;
     const deleting = trashAt(active.x, active.y);
     setOverTrash(deleting);
-    if (active.scroll && !deleting) {
-      const rect = active.scroll.getBoundingClientRect();
-      if (active.x >= rect.left && active.x <= rect.right && active.y >= rect.top - 20 && active.y <= rect.bottom + 20) {
-        if (active.y < rect.top + 38) active.scroll.scrollTop -= 9;
-        if (active.y > rect.bottom - 38) active.scroll.scrollTop += 9;
-      }
-    }
     setHovered(targetAt(active.x, active.y));
     if (ghostRef.current) ghostRef.current.style.transform = `translate3d(${active.x - active.offsetX}px, ${active.y - active.offsetY}px, 0)`;
     active.frame = requestAnimationFrame(trackDrag);
@@ -117,7 +109,7 @@ export const CatalogTimetable = memo(function CatalogTimetable({
       name: course.name,
       pointer: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
       wasMoving: movingId === course.id, moved: false,
-      scroll: handle.closest<HTMLElement>(".planner-board-scroll") ?? handle.closest<HTMLElement>(".sheet-body"), frame: 0,
+      frame: 0,
       width: rect.width, height: rect.height, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top,
     };
     setMoving(course);
@@ -191,13 +183,6 @@ export const CatalogTimetable = memo(function CatalogTimetable({
             {overlaps.length ? <AlertTriangle size={10} aria-hidden="true" /> : <Check size={10} aria-hidden="true" />}
           </span>
         </button>
-        <button type="button" class="catalog-move-handle" data-sheet-drag-ignore
-          title={t("{name} のクラスを移動", { name: course.name })} aria-label={t("{name} のクラスを移動", { name: course.name })}
-          aria-pressed={movingId === course.id}
-          onPointerDown={(event) => startDrag(event, course)} onPointerMove={moveDrag}
-          onPointerUp={(event) => endDrag(event, course)} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
-          onClick={(event) => { if (suppressClick.current) { suppressClick.current = false; return; } if (event.detail === 0) setMoving(movingId === course.id ? null : course); }}
-          onContextMenu={(event) => event.preventDefault()}><GripHorizontal size={13} aria-hidden="true" /></button>
       </div>
     );
   }

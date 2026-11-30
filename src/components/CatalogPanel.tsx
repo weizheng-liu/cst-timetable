@@ -35,6 +35,7 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
   const entries = useMemo(() => new Map([...cat.values()].flat().map((entry) => [entry.key, entry])), [cat]);
   const scheduled = useMemo(() => selected.filter((c) => !isUnscheduled(c)), [selected]);
   const selectedIds = useMemo(() => new Set(selected.map((c) => c.id)), [selected]);
+  const selectedCredits = selected.filter((c) => inTerm(c, view)).reduce((sum, c) => sum + (c.credits || 0), 0);
   const [only, setOnly] = useState<Kind | "all">("all");
   const [active, setActive] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
           {lastPick && <button type="button" onClick={() => { onToggle(lastPick.previous ?? lastPick.course); setLastPick(null); }}>{t("元に戻す")}</button>}
           {(active || slot) && <button type="button" onClick={() => { setActive(null); setMovingId(null); setSlot(null); setChoices([]); }}>{t("クリア")}</button>}
         </div>
-        <div class="planner-board-scroll">
+        <div class="planner-board">
           <CatalogTimetable entry={current} sections={sections} selected={scheduled} selectedIds={selectedIds}
             cells={cells} times={times} view={view} slot={slot} movingId={movingId} onMoving={(id) => {
               setMovingId(id); setChoices([]);
@@ -132,6 +133,7 @@ export function CatalogPanel({ courses, department, req, reqOf, selected, cells,
         <div class="planner-legend"><span class="free">{t("選べる時間")}</span><span class="conflict">{t("時間が重複")}</span><span>{t("選択済みの別科目")}</span></div>
         <div class="planner-filters">
           <label><input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.currentTarget.checked)} />{t("重複しないクラスのみ")}</label>
+          <span class="planner-credits" role="status">{t("選択済み {n}単位", { n: selectedCredits })}</span>
           {slot && <button type="button" class="planner-slot-filter" aria-label={`${slotTitle} · ${t("クリア")}`} onClick={() => setSlot(null)}><b>{slotTitle}</b><span aria-hidden="true">×</span></button>}
         </div>
       </div>
