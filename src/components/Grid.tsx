@@ -117,20 +117,15 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
       const tg = targetOf?.(c) ?? null;
       const must = !!isRequired?.(c);
       const q = questOf?.(c) ?? null;
+      const room = roomOf(c);
       items.push(
         <button
           key={`${d}-${p}`}
           class={`cell filled cat-${category(c)} ${moved === c.id ? "is-moved" : ""} ${ex ? "has-exam" : ""} ${al.length ? "has-alert" : ""} ${hasNote ? "has-note" : ""} ${must ? "is-must" : ""} ${tg ? `has-tg tg-${tg}` : ""} ${q ? `has-quest q-${q.kind}` : ""}`}
           style={{ gridColumn: d + 1, gridRow: `${p + 1} / span ${span}` }}
-          aria-label={`${label}${span > 1 ? `–${p + span - 1}` : ""} ${c.name}${must ? t("（必修）") : ""}${tg ? t("（目標 {g}）", { g: tg }) : ""}${all.map((a) => `, ${dateLabel(a.date)} ${tv(ALERT_LABEL[a.kind])}${a.text ? `：${a.text}` : ""}`).join("")}${q ? `, ${dateLabel(q.date)} ${t(QUEST_LABEL[q.kind])}${q.title ? `：${q.title}` : ""}` : ""}`}
+          aria-label={`${label}${span > 1 ? `–${p + span - 1}` : ""} ${c.name}${room ? `, ${t("教室 {room}", { room })}` : ""}${must ? t("（必修）") : ""}${tg ? t("（目標 {g}）", { g: tg }) : ""}${all.map((a) => `, ${dateLabel(a.date)} ${tv(ALERT_LABEL[a.kind])}${a.text ? `：${a.text}` : ""}`).join("")}${q ? `, ${dateLabel(q.date)} ${t(QUEST_LABEL[q.kind])}${q.title ? `：${q.title}` : ""}` : ""}`}
           onClick={() => onCell(d, p)}
         >
-          {genshin && <ElementIcon el={ELEMENT_OF[category(c)]} size={13} class="cell-el" />}
-          {q && (
-            <span class="cell-quest">
-              <QuestMark kind={q.kind} size={13} lore={genshin} />
-            </span>
-          )}
           <b class="name">
             {tg && (
               <i class={`tg tg-${tg}`} aria-hidden="true">
@@ -152,6 +147,7 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
             </span>
           )}
           <small class="meta">
+            {room && <span class="cell-room num">{room}</span>}
             {must && <b class="must">{t("必")}</b>}
             {(() => {
               const f = focusOf?.(c);
@@ -161,7 +157,13 @@ export function Grid({ days, periods, times, onPeriod, cells, offered, category,
               }
               return f?.kind === "attend" ? <b class="fx-dot att" title={t("出席が効く")}>{t("出")}</b> : f?.kind === "score" ? <b class="fx-dot score">{f.decider.by === "test" ? t("試") : f.decider.by === "report" ? t("レ") : t("点")}</b> : null;
             })()}
-            {roomOf(c) ?? tv(c.teachers[0]) ?? ""}
+            {!room && <span class="cell-teacher">{tv(c.teachers[0]) ?? ""}</span>}
+            {genshin && <ElementIcon el={ELEMENT_OF[category(c)]} size={11} class="cell-el" />}
+            {q && (
+              <span class="cell-quest">
+                <QuestMark kind={q.kind} size={11} lore={genshin} />
+              </span>
+            )}
           </small>
         </button>,
       );

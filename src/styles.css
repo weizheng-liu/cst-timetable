@@ -217,7 +217,9 @@ input, select { font: inherit; color: inherit; }
 .cell.is-target { display: flex; align-items: center; justify-content: center; background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-size: 15px; font-weight: 600; z-index: 1; }
 .cell.filled { display: flex; flex-direction: column; justify-content: space-between; padding: 5px 5px 4px; background: var(--c-bg); color: var(--c-ink); animation: pop 0.22s var(--ease); }
 .cell .name { font-size: 10.5px; line-height: 13px; font-weight: 700; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.cell .meta { font: 500 8.5px/11px var(--font-mono); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell .meta { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 1px 2px; font: 500 8.5px/11px var(--font-mono); letter-spacing: -0.01em; }
+.cell-room { flex: none; max-width: 100%; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cell-teacher { flex: 1 1 1.5em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell.is-moved { z-index: 1; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--accent-soft); }
 /* 重複は必ず「斜線 + 1.5px 枠 + 角の点」の 3 点セット */
 .cell.clash { display: grid; grid-template-rows: 1fr 1fr; gap: 2px; padding: 3px; overflow: visible; background: repeating-linear-gradient(135deg, var(--conflict-soft) 0 3px, var(--bg) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--conflict); }
@@ -726,7 +728,7 @@ label.btn { cursor: pointer; }
 
 /* ------------------------------------------------------------------ 必修・成績・検索 */
 /* 必修の印：類別色のまま、枠付きの「必」。緋は使わない（強調色の場所を増やさない） */
-.cell .meta .must { display: inline-block; margin-right: 3px; padding: 0 2px; border-radius: 2px; box-shadow: inset 0 0 0 1px currentColor; font: 700 8px/10px var(--font-sans); vertical-align: 1px; }
+.cell .meta .must { padding: 0 2px; border-radius: 2px; box-shadow: inset 0 0 0 1px currentColor; font: 700 8px/10px var(--font-sans); }
 .tag.must { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font-weight: 700; }
 /* 不合格の必修＝再履修：珊瑚の斜線で、重複と同じ「見落とせない」扱い */
 .tag.fail { background: repeating-linear-gradient(135deg, var(--conflict-soft) 0 3px, var(--surface) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--conflict); color: var(--conflict-ink); font-weight: 700; }
@@ -818,6 +820,7 @@ button.tag.fail { cursor: pointer; }
 .cat-details { color: var(--accent-text); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .cat-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-3); }
 .cat-meta em { font-style: normal; color: var(--ink-2); font-weight: 600; }
+.cat-field { padding: 1px 4px; border-radius: var(--radius-xs); background: var(--fill); color: var(--ink-2); font-size: 10px; line-height: 12px; white-space: nowrap; }
 .tag.pass { background: var(--fill); color: var(--ink-2); padding: 1px 6px; }
 .campus.away { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .cat-guide { margin: 0 0 6px; color: var(--ink-2); font-size: 12px; }
@@ -861,7 +864,7 @@ button.tag.fail { cursor: pointer; }
 /* ---------------------------------------------------------- 試験・オンラインの目印（山吹＝試験、緑＝オンラインのみ） */
 .cell.filled.has-exam { box-shadow: inset 0 0 0 2px var(--exam); }
 .cell.has-alert .name { -webkit-line-clamp: 2; }
-.cell .alerts { display: flex; flex-direction: column; gap: 2px; margin-top: auto; margin-bottom: 2px; }
+.cell .alerts { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; margin-top: auto; margin-bottom: 2px; }
 .al { display: block; padding: 1px 2px; border-radius: 3px; font: 700 8px/10px var(--font-sans); font-style: normal; letter-spacing: -0.03em; word-break: keep-all; overflow-wrap: anywhere; }
 .al-exam, .al-quiz { background: var(--exam); color: var(--on-exam); }
 .al-quiz { background: var(--exam-bg); color: var(--exam-ink); box-shadow: inset 0 0 0 1px var(--exam); }
@@ -994,7 +997,7 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .fx-att::before { content: "●"; font-size: 0.8em; }
 .fx-score { background: transparent; color: var(--ink); border: 1.5px dashed var(--ink-2); }
 .fx-score::before { content: "◇"; font-size: 0.85em; }
-.cell .meta .fx-dot { display: inline-block; margin-right: 3px; padding: 0 2px; border-radius: 2px; font: 700 8px/10px var(--font-sans); vertical-align: 1px; }
+.cell .meta .fx-dot { padding: 0 2px; border-radius: 2px; font: 700 8px/10px var(--font-sans); }
 .cell .meta .fx-dot.att { background: var(--attend); color: var(--on-attend); }
 .cell .meta .fx-dot.score { border: 1px dashed currentColor; line-height: 8px; }
 @media (min-width: 520px) { .cell .meta .fx-dot { font-size: 9px; line-height: 11px; } }
@@ -1215,9 +1218,8 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 .canvas-form .field input { width: 100%; height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); padding: 0 12px; font: 500 13px var(--font-mono); }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-/* マスの任務の菱形（右下） */
-.cell-quest { position: absolute; right: 2px; bottom: 2px; z-index: 1; line-height: 0; }
-.cell.has-quest .meta { padding-right: 13px; }
+/* 教室番号の幅を確保し、マークは空いている位置に折り返す */
+.cell-quest { flex: none; line-height: 0; }
 .cell.has-quest.q-exam .cell-quest .qmark, .cell.has-quest.q-legend .cell-quest .qmark { animation: qpulse 2.4s ease-in-out infinite; }
 @keyframes qpulse { 50% { filter: drop-shadow(0 0 3px var(--qm-o)); } }
 @media (prefers-reduced-motion: reduce) { .cell.has-quest .cell-quest .qmark, .spin { animation: none; } }
@@ -1332,11 +1334,8 @@ html:not([lang="ja"]) .cr em { margin-right: 3px; }
 :root[data-theme="genshin"] .cell.filled.is-must.tg-C { box-shadow: inset 0 3px 0 #a9b1bd, 0 0 0 2px rgba(232, 197, 106, 0.3), 0 0 10px rgba(232, 197, 106, 0.65); }
 :root[data-theme="genshin"] .cell .meta .must { color: #5a3d0c; background: linear-gradient(90deg, #e9c463, #f7e0a0); padding: 0 3px; border-radius: 2px; }
 :root[data-theme="genshin"] .cell.filled.has-exam.is-must { box-shadow: 0 0 0 2px rgba(232, 197, 106, 0.3), 0 0 12px rgba(232, 197, 106, 0.8); }
-/* 元素の記号（区分）。右下に小さく、任務があればその左 */
-:root[data-theme="genshin"] .cell-el { display: block; position: absolute; right: 3px; bottom: 3px; opacity: 0.95; }
-:root[data-theme="genshin"] .cell.has-quest .cell-el { right: 17px; }
-:root[data-theme="genshin"] .cell.filled .meta { padding-right: 15px; }
-:root[data-theme="genshin"] .cell.filled.has-quest .meta { padding-right: 30px; }
+/* 元素の記号（区分） */
+:root[data-theme="genshin"] .cell-el { display: block; flex: none; opacity: 0.95; }
 :root[data-theme="genshin"] .half-el { display: inline-block; flex: none; margin-right: 2px; }
 :root[data-theme="genshin"] .cell.clash { background: rgba(255, 253, 247, 0.92); border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--conflict); }
 :root[data-theme="genshin"] .half { background: transparent; color: var(--ink); }

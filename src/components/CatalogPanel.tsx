@@ -1,6 +1,7 @@
 import { t, tv } from "../lib/i18n";
 import { useMemo, useState } from "preact/hooks";
 import { KINDS, buildCatalog, type Kind } from "../lib/catalog";
+import { electronicsFieldOf } from "../lib/electronics-fields";
 import type { PeriodTimes } from "../lib/periods";
 import { isUnscheduled } from "../lib/schedule";
 import type { Letter } from "../lib/strategy";
@@ -10,6 +11,7 @@ import type { Course, ReqCourse, Requirements } from "../lib/types";
 
 interface Props {
   courses: Course[]; // 今学期・表示中の学年で取れる科目
+  department: string | undefined;
   req: Requirements | null;
   reqOf: (c: Course) => ReqCourse | undefined;
   selected: Course[];
@@ -26,7 +28,7 @@ interface Props {
 }
 
 /** 今学期に取れる科目の一覧。区分ごとに色分けし、クラスごとの曜日・時限をボタンで出す */
-export function CatalogPanel({ courses, req, reqOf, selected, cells, times, view, isPassed, onToggle, onMove, onOpen, homeCampus, targetOf, onTarget }: Props) {
+export function CatalogPanel({ courses, department, req, reqOf, selected, cells, times, view, isPassed, onToggle, onMove, onOpen, homeCampus, targetOf, onTarget }: Props) {
   const cat = useMemo(() => buildCatalog(courses, reqOf, req, homeCampus), [courses, req, homeCampus]);
   const sections = useMemo(() => new Map([...cat.values()].flat().map((entry) => [entry.key, entry.sections])), [cat]);
   const scheduled = useMemo(() => selected.filter((c) => !isUnscheduled(c)), [selected]);
@@ -85,6 +87,7 @@ export function CatalogPanel({ courses, req, reqOf, selected, cells, times, view
                         <span class="cat-details">{t("詳細")}</span>
                         <span class="cat-meta">
                           <em class="num">{e.credits}</em>{t("単位")}
+                          {department === "09" && <span class="cat-field">{t(electronicsFieldOf(e.name))}</span>}
                           {e.tag && e.tag !== k.label && <> · {tv(e.tag)}</>}
                           {passed && <span class="tag pass">{t("修得済")}</span>}
                         </span>
