@@ -72,10 +72,10 @@ export function QuestStrip({ quests, today, onAll, onOpen, syncing, lore }: { qu
         {syncing ? <RefreshCw size={12} class="spin" aria-label={t("同期中")} /> : <ChevronRight size={12} aria-hidden="true" />}
       </button>
       {week.length ? (
-        <ul class="quest-preview">
+        <ul class="quest-preview" tabIndex={0} aria-label={t("今週の任務")}>
           {week.map((q) => (
             <li key={q.key}>
-              <button type="button" class="quest-preview-item" onClick={() => onOpen(q)}>
+              <button type="button" class="quest-preview-item" aria-label={[titleOf(q), sub(q), dateLabel(q.date), q.time].filter(Boolean).join(" · ")} onClick={() => onOpen(q)}>
                 <QuestMark kind={q.kind} size={13} lore={lore} />
                 <span class="quest-preview-copy">
                   <b>{titleOf(q)}</b>
