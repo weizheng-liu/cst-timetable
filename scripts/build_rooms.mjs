@@ -10,7 +10,6 @@ const PLACEHOLDER = new Set(["0000", "9999"]);
 const LAB_ONLY = new Set(["実験・実習", "卒業研究"]);
 
 const termCode = (t) => (t === "前期" ? "前" : t === "後期" ? "後" : "年");
-const unscheduled = (c) => c.slots.length > 0 && c.slots.every((s) => s.day === 6 && s.period === 6);
 
 /** 学期の授業期間：開始は授業日の 5 パーセンタイル、終わりは各科目の最終回の 90 パーセンタイル */
 function termWindow(courses, term) {
@@ -35,7 +34,7 @@ export function buildRooms(courses) {
   let maxPeriod = 6;
   for (const c of courses) {
     const room = (c.room ?? "").normalize("NFKC").trim().toUpperCase();
-    if (!c.campus || !ROOM_RE.test(room) || PLACEHOLDER.has(room) || unscheduled(c)) continue;
+    if (!c.campus || !ROOM_RE.test(room) || PLACEHOLDER.has(room)) continue; // 土6の仮の枠は教室も 0000 なので ROOM_RE / PLACEHOLDER で外れる
     const byRoom = uses.get(c.campus) ?? new Map();
     uses.set(c.campus, byRoom);
     const list = byRoom.get(room) ?? new Map();
