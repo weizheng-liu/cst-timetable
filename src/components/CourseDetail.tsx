@@ -4,7 +4,7 @@ import { slotLabel } from "../lib/periods";
 import type { Course, ReqCourse } from "../lib/types";
 import type { Eligible } from "../lib/eligibility";
 import { currentSession, flagsOf, isRotation, NOTE_MAX, tokyoToday, type Flag, type Flags, type Marks } from "../lib/alerts";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Session } from "../lib/types";
 import { dateLabel, getLang, t, tv } from "../lib/i18n";
 import { hasTranslation, isEnglishCourse, translator, type Translator } from "../lib/syllabus-tr";
@@ -191,7 +191,7 @@ export function CourseDetail({ c, on, req, clash, status, onToggle, onRoom, onCa
           {tv(c.classFormat)}
           {c.onlineMethod ? `（${c.onlineMethod}）` : ""}
           {c.campus ? ` · ${c.campus}` : ""}
-          <label class="room-editor"><span>{t("教室")}</span><input key={`${c.id}:${c.room}`} aria-label={t("教室を編集")} placeholder={t("教室未定")} defaultValue={roomOf(c) ?? ""} maxLength={20} onChange={(e) => onRoom(e.currentTarget.value.trim())} /></label>
+          <RoomEditor key={c.id} room={roomOf(c) ?? ""} onRoom={onRoom} />
           <button type="button" class="tr-mini" onClick={() => onRoom(null)}>{t("教室を元に戻す")}</button>
           {onCampusMap && <button type="button" class="campus-link" onClick={onCampusMap}><MapPin size={14} aria-hidden="true" />{t("船橋キャンパスマップ")}</button>}
         </dd>
@@ -381,5 +381,40 @@ function SessionMarks({ f, onMark, onNote }: { f: Flags; onMark: (w: Flag) => vo
         )
       )}
     </>
+  );
+}
+
+/**
+ * 教室の入力欄。打っている間は手元の下書きだけを変え、確定（フォーカスが外れる・Enter）したときに保存する。
+ * 1 文字ごとに保存すると科目が作り直されて入力欄が入れ替わり、キーボードが閉じてしまう。
+ */
+function RoomEditor({ room, onRoom }: { room: string; onRoom: (room: string | null) => void }) {
+  const [draft, setDraft] = useState(room);
+  const editing = useRef(false);
+  useEffect(() => {
+    if (!editing.current) setDraft(room); // 「元に戻す」など外から変わったときだけ合わせる
+  }, [room]);
+  const commit = () => {
+    editing.current = false;
+    const v = draft.trim();
+    if (v !== room) onRoom(v);
+  };
+  return (
+    <label class="room-editor">
+      <span>{t("教室")}</span>
+      <input
+        aria-label={t("教室を編集")}
+        placeholder={t("教室未定")}
+        value={draft}
+        maxLength={20}
+        enterKeyHint="done"
+        onFocus={() => (editing.current = true)}
+        onInput={(e) => setDraft(e.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+    </label>
   );
 }
