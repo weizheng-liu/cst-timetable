@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AlertTriangle, Award, ClipboardList, Flag, GraduationCap, ImagePlus, Languages, LayoutList, MapPin, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
+import { AlertTriangle, Award, ClipboardList, DoorOpen, Flag, GraduationCap, ImagePlus, Languages, LayoutList, MapPin, Smartphone, CalendarPlus, ChevronRight, Clock, Download, MoreHorizontal, Palette, Search, Target, Upload, RotateCcw } from "lucide-preact";
 import { ConflictResolve } from "./components/ConflictResolve";
 import { GradesPanel } from "./components/Grades";
 import { SearchPanel } from "./components/SearchPanel";
 import { ImportPanel } from "./components/ImportPanel";
 import { CatalogPanel } from "./components/CatalogPanel";
+import { RoomsPanel } from "./components/RoomsPanel";
 import { InstallPanel } from "./components/InstallPanel";
 import { CustomDetail } from "./components/CustomDetail";
 import { ShotImportPanel } from "./components/ShotImportPanel";
@@ -46,7 +47,7 @@ import { buildCells, cellKey, clashesWith, coursesAt, findConflicts, inTerm, isU
 import { allPlans, download, exportJson, loadPhoto, sanitize, switchPlan, viewGradeOf, savePhoto, shrinkImage, usePersistentState, type Theme } from "./lib/store";
 import type { Course, DataIndex, DeptFile, Requirements } from "./lib/types";
 
-type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "plan" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string } | { kind: "campus"; destination?: number; place?: CampusPlace; trip?: CampusTrip; fromDock?: boolean };
+type Panel = { kind: "slot"; day: number; period: number } | { kind: "detail"; id: string; focus?: { day: number; period: number } } | { kind: "credits" } | { kind: "menu" } | { kind: "plan" } | { kind: "profile" } | { kind: "times" } | { kind: "theme" } | { kind: "resolve"; day: number; period: number } | { kind: "grades" } | { kind: "search"; q: string } | { kind: "import"; codes: Entry[] | null } | { kind: "catalog" } | { kind: "rooms" } | { kind: "install" } | { kind: "shot" } | { kind: "lang" } | { kind: "goal" } | { kind: "quests" } | { kind: "quest"; id: string } | { kind: "campus"; destination?: number; place?: CampusPlace; trip?: CampusTrip; fromDock?: boolean };
 
 export function App() {
   const [st, setSt] = usePersistentState();
@@ -792,6 +793,8 @@ export function App() {
         return { eyebrow: "INSTALL", title: t("ホーム画面に追加"), sub: t("アプリのようにアイコンからすぐ開けます") };
       case "catalog":
         return { title: t("今学期の科目一覧"), sub: t("取れる科目 {n}件", { n: new Set(catalogCourses.map((c) => normName(c.name))).size }) };
+      case "rooms":
+        return { eyebrow: "ROOMS", title: t("空き教室"), sub: t("時間割から推定（授業が入っていない教室）") };
       case "shot":
         return { eyebrow: "IMPORT", title: t("画面写真から取り込む"), sub: t("他の時間割アプリのスクリーンショットを読み取って、学年ごとの計画に並べます") };
       case "import":
@@ -967,6 +970,8 @@ export function App() {
             onTarget={setTarget}
           />
         );
+      case "rooms":
+        return index ? <RoomsPanel year={index.year} view={view} times={times} homeCampus={homeCampus} /> : null;
       case "shot":
         return (
           <ShotImportPanel
@@ -1168,6 +1173,7 @@ export function App() {
               onClick={() => push({ kind: "quests" })}
             />
             <MenuItem icon={<LayoutList size={18} />} title={t("今学期の科目一覧")} sub={t("区分別・曜日時限・キャンパス付き")} onClick={() => push({ kind: "catalog" })} />
+            <MenuItem icon={<DoorOpen size={18} />} title={t("空き教室")} sub={t("いま・次の時限に授業が入っていない教室を建物ごとに")} onClick={() => push({ kind: "rooms" })} />
             <MenuItem icon={<MapPin size={18} />} title={t("船橋キャンパスマップ")} sub={t("1〜14号館の間の徒歩ルート")} onClick={() => push({ kind: "campus" })} />
             <MenuItem icon={<ClipboardList size={18} />} title={t("履修届確認表から取り込む")} sub={t("学校で登録した科目を貼り付けて一括で時間割に")} onClick={() => push({ kind: "import", codes: null })} />
             <MenuItem icon={<ImagePlus size={18} />} title={t("他のアプリの時間割を写真から取り込む")} sub={t("スクリーンショットを端末の中で読み取り、学年を選んで並べる")} onClick={() => push({ kind: "shot" })} />
