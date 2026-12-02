@@ -27,15 +27,32 @@ export interface RoomStatus {
   floor: number | null;
   /** その日の各時限の授業（なければ null）。添字 0 = 1限 */
   day: (string | null)[];
+  /** 選んだ時限がすべて空いているか */
   free: boolean;
-  /** 選んだ時限から何限まで続けて空いているか（空いていなければ null） */
-  until: number | null;
-  /** 空きが終わる時限の授業（その日の最後まで空いていれば null） */
+  /** 選んだ時限を含む、続けて空いている時限の範囲（選んだ時限が飛び飛び・空いていなければ null） */
+  run: { from: number; to: number } | null;
+  /** 空きが終わったあとの授業（その日の最後まで空いていれば null） */
   next: { period: number; name: string } | null;
 }
 
-/** 長く空いている、とみなすコマ数（選んだ時限を含む） */
-export const LONG_FREE = 3;
+/** 「続けて空き」の段階。2コマ以上から最後の時限まで */
+export const runSteps = (maxPeriod: number) => Array.from({ length: maxPeriod - 1 }, (_, i) => i + 2);
+
+/** 選んだ時限が 1 つながり（3・4 限など）か。飛び飛び（2・5 限）だと「続けて空き」は決められない */
+export const contiguous = (periods: number[]) => {
+  const ps = [...periods].sort((a, b) => a - b);
+  return ps.every((p, i) => i === 0 || p === ps[i - 1] + 1);
+};
+
+/**
+ * 「続けて空き」のボタンを押したときの次の段階。選んだ時限の数より小さい段階は意味がない（必ず満たす）ので飛ばす。
+ * 最後の段階の次は null（絞り込みなし）。
+ */
+export function nextRunStep(cur: number | null, selected: number, maxPeriod: number): number | null {
+  const steps = runSteps(maxPeriod).filter((n) => n > selected);
+  if (cur == null) return steps[0] ?? null;
+  return steps.find((n) => n > cur) ?? null;
+}
 
 const OTHER: Building = { key: "z", label: k("学科の部屋など"), other: true };
 
@@ -59,26 +76,39 @@ export function placeOf(campus: string, room: string): { building: Building; flo
 
 const inTermCode = (code: string, term: "前期" | "後期") => code === "年" || code === (term === "前期" ? "前" : "後");
 
-/** 選んだキャンパス・学期・曜日・時限での、全教室の空き状況 */
-export function roomStatus(data: RoomsData, campus: string, term: "前期" | "後期", day: number, period: number, maxPeriod = data.maxPeriod): RoomStatus[] {
+/** 選んだキャンパス・学期・曜日・時限（複数可）での、全教室の空き状況。空きは「選んだ時限がすべて空いている」 */
+export function roomStatus(data: RoomsData, campus: string, term: "前期" | "後期", day: number, periods: number[], maxPeriod = data.maxPeriod): RoomStatus[] {
   const rooms = data.campuses[campus] ?? {};
+  const ps = [...periods].sort((a, b) => a - b);
+  const together = ps.length > 0 && contiguous(ps);
   return Object.entries(rooms).map(([room, uses]) => {
     const row: (string | null)[] = Array.from({ length: maxPeriod }, () => null);
     for (const [code, d, p, name] of uses) {
       if (d !== day || p < 1 || p > maxPeriod || !inTermCode(code, term)) continue;
       row[p - 1] = row[p - 1] ? `${row[p - 1]} / ${name}` : name;
     }
-    const free = !row[period - 1];
-    let until: number | null = null;
+    const free = ps.length > 0 && ps.every((p) => !row[p - 1]);
+    let run: RoomStatus["run"] = null;
     let next: RoomStatus["next"] = null;
-    if (free) {
-      until = period;
-      while (until < maxPeriod && !row[until]) until++;
-      if (until < maxPeriod) next = { period: until + 1, name: row[until]! };
+    if (free && together) {
+      let from = ps[0];
+      let to = ps[ps.length - 1];
+      while (from > 1 && !row[from - 2]) from--;
+      while (to < maxPeriod && !row[to]) to++;
+      run = { from, to };
+      if (to < maxPeriod) next = { period: to + 1, name: row[to]! };
+    } else if (free) {
+      const last = ps[ps.length - 1];
+      let to = last;
+      while (to < maxPeriod && !row[to]) to++;
+      if (to < maxPeriod) next = { period: to + 1, name: row[to]! };
     }
-    return { room, ...placeOf(campus, room), day: row, free, until, next };
+    return { room, ...placeOf(campus, room), day: row, free, run, next };
   });
 }
+
+/** 続けて空いているコマ数（選んだ時限を含む範囲） */
+export const runLength = (r: RoomStatus) => (r.run ? r.run.to - r.run.from + 1 : 0);
 
 /** 建物ごとにまとめる（号館の番号順、タワー・スコラ、最後に番号から分からない部屋） */
 export function groupByBuilding(list: RoomStatus[]): { building: Building; rooms: RoomStatus[] }[] {
