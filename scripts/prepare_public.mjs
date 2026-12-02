@@ -35,3 +35,8 @@ const copies = [
 ];
 for (const [from, to] of copies) if (existsSync(from)) copyFileSync(from, join(ocr, to));
 console.log(`ocr: ${copies.filter(([f]) => existsSync(f)).length} file(s)`);
+
+// 空き教室：全学科の時間割から教室ごとの使用コマを抜き出す
+import { writeRooms } from "./build_rooms.mjs";
+const rooms = writeRooms();
+if (rooms) console.log(`rooms: ${Object.entries(rooms.campuses).map(([c, r]) => `${c} ${Object.keys(r).length}`).join(", ")}`);

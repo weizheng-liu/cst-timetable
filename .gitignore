@@ -7,3 +7,4 @@ __pycache__/
 public/data/requirements/
 public/data/campus/
 public/ocr/
+public/data/*/rooms.json
